@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>招标文件结构化解析工作台</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">📋 招标文件结构化解析工作台</div>
+    <div class="actions">
+      <input type="file" id="fileInput" accept=".docx" hidden>
+      <button id="uploadBtn" class="btn">上传 docx</button>
+      <button id="sampleBtn" class="btn btn-primary">加载样例文件</button>
+      <span id="fileName" class="filename"></span>
+    </div>
+  </header>
+  <div class="layout">
+    <nav class="sidebar">
+      <a data-page="overview" class="nav-item active">① 文件解析概览</a>
+      <a data-page="sections" class="nav-item">② 章节结构树</a>
+      <a data-page="clauses" class="nav-item">③ 关键条款提取</a>
+      <a data-page="tables" class="nav-item">④ 表格解析结果</a>
+      <a data-page="checklist" class="nav-item">⑤ 投标检查清单</a>
+      <div class="nav-footer" id="navFooter"></div>
+    </nav>
+    <main id="content" class="content"></main>
+  </div>
+  <div id="toast" class="toast"></div>
+  <script src="/js/app.js"></script>
+</body>
+</html>

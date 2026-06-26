@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>招标文件解析报告 - sample_tender.docx</title>
+<style>/* ===== 全局 ===== */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --primary: #2563eb;
+  --primary-dark: #1d4ed8;
+  --bg: #f4f6fa;
+  --card: #ffffff;
+  --border: #e2e8f0;
+  --text: #1e293b;
+  --text-light: #64748b;
+  --danger: #dc2626;
+  --warn: #d97706;
+  --success: #16a34a;
+  --sidebar-bg: #1e293b;
+  --sidebar-active: #2563eb;
+}
+html, body { height: 100%; }
+body {
+  font-family: -apple-system, "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+/* ===== 顶栏 ===== */
+.topbar {
+  height: 56px;
+  background: #fff;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 24px;
+  position: sticky; top: 0; z-index: 100;
+}
+.brand { font-size: 17px; font-weight: 700; color: var(--text); }
+.actions { display: flex; align-items: center; gap: 10px; }
+.btn {
+  padding: 7px 16px;
+  border: 1px solid var(--border);
+  background: #fff;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--text);
+  transition: all .15s;
+}
+.btn:hover { border-color: var(--primary); color: var(--primary); }
+.btn-primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+.btn-primary:hover { background: var(--primary-dark); color: #fff; }
+.filename { color: var(--text-light); font-size: 12px; max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ===== 布局 ===== */
+.layout { display: flex; min-height: calc(100vh - 56px); }
+.sidebar {
+  width: 210px;
+  background: var(--sidebar-bg);
+  display: flex; flex-direction: column;
+  flex-shrink: 0;
+}
+.nav-item {
+  padding: 14px 20px;
+  color: #94a3b8;
+  cursor: pointer;
+  font-size: 13px;
+  border-left: 3px solid transparent;
+  transition: all .15s;
+}
+.nav-item:hover { background: #334155; color: #fff; }
+.nav-item.active { background: #0f172a; color: #fff; border-left-color: var(--sidebar-active); }
+.nav-footer { margin-top: auto; padding: 16px 20px; color: #64748b; font-size: 11px; }
+
+.content { flex: 1; padding: 24px 32px; overflow-y: auto; max-height: calc(100vh - 56px); }
+
+/* ===== 通用卡片 ===== */
+.card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 20px;
+  margin-bottom: 16px;
+}
+.card-title { font-size: 15px; font-weight: 700; margin-bottom: 14px; color: var(--text); display: flex; align-items: center; gap: 8px; }
+.page-title { font-size: 20px; font-weight: 700; margin-bottom: 4px; }
+.page-desc { color: var(--text-light); font-size: 13px; margin-bottom: 20px; }
+
+/* ===== 概览页 ===== */
+.stat-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; }
+.stat {
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 16px;
+  text-align: center;
+}
+.stat .num { font-size: 26px; font-weight: 700; color: var(--primary); }
+.stat .label { font-size: 12px; color: var(--text-light); margin-top: 4px; }
+.kv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+.kv { display: flex; gap: 8px; padding: 8px 12px; background: #f8fafc; border-radius: 6px; }
+.kv .k { color: var(--text-light); white-space: nowrap; min-width: 78px; }
+.kv .v { font-weight: 600; word-break: break-all; }
+
+/* ===== 章节树页 ===== */
+.sec-layout { display: flex; gap: 16px; }
+.sec-tree { width: 320px; flex-shrink: 0; }
+.sec-doc { flex: 1; }
+.tree-node { cursor: pointer; padding: 5px 8px; border-radius: 4px; font-size: 13px; color: #cbd5e1; }
+.tree-node:hover { background: #334155; color: #fff; }
+.tree-node.active { background: var(--sidebar-active); color: #fff; }
+.tree-card { background: var(--sidebar-bg); border-radius: 8px; padding: 12px; max-height: 70vh; overflow-y: auto; }
+
+.block-item { padding: 6px 10px; border-left: 3px solid transparent; margin-bottom: 2px; border-radius: 0 4px 4px 0; }
+.block-item.heading { font-weight: 700; background: #eff6ff; border-left-color: var(--primary); }
+.block-item.highlight { background: #fef3c7; border-left-color: var(--warn); animation: flash 1.2s; }
+.block-item.table-block { background: #f0fdf4; border-left-color: var(--success); color: var(--text-light); font-style: italic; }
+.block-item .bidx { color: #94a3b8; font-size: 11px; margin-right: 6px; }
+.block-item .bnum { color: var(--primary); margin-right: 4px; }
+@keyframes flash { 0%,100%{background:#fef3c7} 50%{background:#fde68a} }
+
+/* ===== 条款页 ===== */
+.tabs { display: flex; gap: 6px; margin-bottom: 16px; flex-wrap: wrap; }
+.tab { padding: 6px 14px; border: 1px solid var(--border); border-radius: 16px; cursor: pointer; font-size: 12px; background: #fff; color: var(--text-light); }
+.tab.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+.tab .count { background: rgba(255,255,255,.3); padding: 0 6px; border-radius: 10px; margin-left: 4px; }
+.tab:not(.active) .count { background: #f1f5f9; color: var(--text-light); }
+
+.clause {
+  background: #fff; border: 1px solid var(--border); border-radius: 6px;
+  padding: 12px 14px; margin-bottom: 10px; display: flex; gap: 12px;
+}
+.clause .body { flex: 1; }
+.clause .text { font-size: 13px; }
+.clause .meta { margin-top: 6px; font-size: 11px; color: var(--text-light); display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.tag { display: inline-block; padding: 1px 7px; border-radius: 3px; font-size: 11px; background: #e2e8f0; }
+.tag.cat-invalidBid { background: #fee2e2; color: #991b1b; }
+.tag.cat-scoring { background: #dbeafe; color: #1e40af; }
+.tag.cat-qualification { background: #fef3c7; color: #92400e; }
+.tag.cat-projectInfo { background: #d1fae5; color: #065f46; }
+.tag.cat-commercial { background: #ede9fe; color: #5b21b6; }
+.tag.cat-technical { background: #e0e7ff; color: #3730a3; }
+.tag.cat-submission { background: #fce7f3; color: #9d174d; }
+.tag.kw { background: #f1f5f9; color: var(--text-light); }
+.value-badge { background: var(--success); color: #fff; padding: 1px 8px; border-radius: 3px; font-size: 11px; font-weight: 600; }
+.locate-btn { padding: 2px 8px; font-size: 11px; border: 1px solid var(--border); border-radius: 4px; background: #fff; cursor: pointer; color: var(--primary); }
+.locate-btn:hover { background: var(--primary); color: #fff; }
+
+/* ===== 表格页 ===== */
+.tbl-item { background: #fff; border: 1px solid var(--border); border-radius: 8px; padding: 16px; margin-bottom: 18px; }
+.tbl-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+.tbl-caption { font-weight: 700; font-size: 14px; }
+.tbl-meta { font-size: 11px; color: var(--text-light); }
+.type-badge { padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 600; margin-left: 8px; }
+table.grid { border-collapse: collapse; width: 100%; font-size: 12px; }
+table.grid th, table.grid td { border: 1px solid var(--border); padding: 6px 8px; vertical-align: top; }
+table.grid th { background: #f1f5f9; font-weight: 600; }
+table.grid td.header-cell { background: #dbeafe; font-weight: 600; }
+
+/* ===== 检查清单 ===== */
+.check-item { display: flex; align-items: center; gap: 12px; padding: 10px 14px; background: #fff; border: 1px solid var(--border); border-radius: 6px; margin-bottom: 8px; }
+.check-item .q { flex: 1; font-size: 13px; }
+.check-item .ev { font-size: 11px; color: var(--text-light); max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.status { padding: 3px 10px; border-radius: 12px; font-size: 11px; font-weight: 600; min-width: 56px; text-align: center; }
+.status.yes { background: #d1fae5; color: #065f46; }
+.status.no { background: #fee2e2; color: #991b1b; }
+.status.unknown { background: #f1f5f9; color: var(--text-light); }
+
+/* ===== 空状态 / 加载 ===== */
+.empty { text-align: center; padding: 80px 20px; color: var(--text-light); }
+.empty .icon { font-size: 48px; margin-bottom: 12px; }
+.loading { text-align: center; padding: 60px; color: var(--text-light); }
+.spinner { display: inline-block; width: 28px; height: 28px; border: 3px solid var(--border); border-top-color: var(--primary); border-radius: 50%; animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ===== toast ===== */
+.toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(80px); background: #1e293b; color: #fff; padding: 10px 20px; border-radius: 6px; font-size: 13px; opacity: 0; transition: all .3s; z-index: 9999; }
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+.toast.error { background: var(--danger); }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">📋 招标文件结构化解析报告（离线版）</div>
+  <div class="actions"><span id="fileName" class="filename"></span></div>
+</header>
+<div class="layout">
+  <nav class="sidebar">
+    <a data-page="overview" class="nav-item active">① 文件解析概览</a>
+    <a data-page="sections" class="nav-item">② 章节结构树</a>
+    <a data-page="clauses" class="nav-item">③ 关键条款提取</a>
+    <a data-page="tables" class="nav-item">④ 表格解析结果</a>
+    <a data-page="checklist" class="nav-item">⑤ 投标检查清单</a>
+    <div class="nav-footer" id="navFooter"></div>
+  </nav>
+  <main id="content" class="content"></main>
+</div>
+<div id="toast" class="toast"></div>
+<script>window.__DOM__ = {"documentInfo": {"fileName": "sample_tender.docx", "title": "某市智慧城市建设项目 公开招标文件", "paragraphCount": 104, "tableCount": 5, "imageCount": 0, "hasComments": false, "hasTrackedChanges": false, "hasHeader": true, "hasFooter": true, "headerTexts": ["某市智慧城市建设项目公开招标文件    编号：SC-2026-001"], "footerTexts": ["第  页"]}, "partsSummary": {"document": "word/document.xml", "styles": "word/styles.xml", "numbering": "word/numbering.xml", "headers": ["header1.xml"], "footers": ["footer1.xml"], "comments": null, "footnotes": null, "endnotes": null, "media": [], "hasTrackedChanges": false, "relationCount": 10}, "meta": {"paragraphCount": 104, "tableCount": 5, "imageCount": 0, "headerTexts": ["某市智慧城市建设项目公开招标文件    编号：SC-2026-001"], "footerTexts": ["第  页"]}, "projectInfo": {"projectCode": "SC-2026-001", "purchaser": "某市信息中心", "agency": "某招标有限公司", "projectName": "某市智慧城市建设项目", "budget": "人民币 500 万元（最高限价 475 万元）", "deliveryPeriod": "合同签订后 90 日历天内交付"}, "projectInfoSources": {"projectCode": {"section": "", "paragraphIndex": 2, "tableIndex": null, "cell": null}, "purchaser": {"section": "", "paragraphIndex": 2, "tableIndex": null, "cell": null}, "agency": {"section": "", "paragraphIndex": 2, "tableIndex": null, "cell": null}, "projectName": {"section": "第一章 招标公告 > 二、项目概况与招标范围 > 2.1 项目基本情况", "paragraphIndex": null, "tableIndex": 9, "cell": "r0c0"}, "budget": {"section": "第一章 招标公告 > 二、项目概况与招标范围 > 2.1 项目基本情况", "paragraphIndex": null, "tableIndex": 9, "cell": "r4c0"}, "deliveryPeriod": {"section": "第一章 招标公告 > 二、项目概况与招标范围 > 2.1 项目基本情况", "paragraphIndex": null, "tableIndex": 9, "cell": "r5c0"}}, "sections": [{"title": "招标公告", "level": 1, "number": "第一章", "headingText": "第一章 招标公告", "blockIndex": 4, "contentStart": 4, "contentEnd": 23, "children": [{"title": "招标条件", "level": 2, "number": "一、", "headingText": "一、招标条件", "blockIndex": 5, "contentStart": 5, "contentEnd": 6, "children": []}, {"title": "项目概况与招标范围", "level": 2, "number": "二、", "headingText": "二、项目概况与招标范围", "blockIndex": 7, "contentStart": 7, "contentEnd": 23, "children": [{"title": "项目基本情况", "level": 3, "number": "2.1", "headingText": "2.1 项目基本情况", "blockIndex": 8, "contentStart": 8, "contentEnd": 10, "children": []}, {"title": "投标人资格要求", "level": 3, "number": "2.2", "headingText": "2.2 投标人资格要求", "blockIndex": 11, "contentStart": 11, "contentEnd": 17, "children": []}, {"title": "投标报名及招标文件获取", "level": 3, "number": "2.3", "headingText": "2.3 投标报名及招标文件获取", "blockIndex": 18, "contentStart": 18, "contentEnd": 19, "children": []}, {"title": "投标文件的递交", "level": 3, "number": "2.4", "headingText": "2.4 投标文件的递交", "blockIndex": 20, "contentStart": 20, "contentEnd": 23, "children": []}]}]}, {"title": "投标人须知", "level": 1, "number": "第二章", "headingText": "第二章 投标人须知", "blockIndex": 24, "contentStart": 24, "contentEnd": 62, "children": [{"title": "总则", "level": 2, "number": "一、", "headingText": "一、总则", "blockIndex": 25, "contentStart": 25, "contentEnd": 29, "children": [{"title": "适用范围", "level": 3, "number": "1.1", "headingText": "1.1 适用范围", "blockIndex": 26, "contentStart": 26, "contentEnd": 27, "children": []}, {"title": "投标人资格要求", "level": 3, "number": "1.2", "headingText": "1.2 投标人资格要求", "blockIndex": 28, "contentStart": 28, "contentEnd": 29, "children": []}]}, {"title": "招标文件", "level": 2, "number": "二、", "headingText": "二、招标文件", "blockIndex": 30, "contentStart": 30, "contentEnd": 32, "children": [{"title": "招标文件的构成", "level": 3, "number": "2.1", "headingText": "2.1 招标文件的构成", "blockIndex": 31, "contentStart": 31, "contentEnd": 32, "children": []}]}, {"title": "投标文件的编制", "level": 2, "number": "三、", "headingText": "三、投标文件的编制", "blockIndex": 33, "contentStart": 33, "contentEnd": 50, "children": [{"title": "投标文件的组成", "level": 3, "number": "3.1", "headingText": "3.1 投标文件的组成", "blockIndex": 34, "contentStart": 34, "contentEnd": 44, "children": []}, {"title": "投标报价", "level": 3, "number": "3.2", "headingText": "3.2 投标报价", "blockIndex": 45, "contentStart": 45, "contentEnd": 46, "children": []}, {"title": "投标保证金", "level": 3, "number": "3.3", "headingText": "3.3 投标保证金", "blockIndex": 47, "contentStart": 47, "contentEnd": 48, "children": []}, {"title": "投标有效期", "level": 3, "number": "3.4", "headingText": "3.4 投标有效期", "blockIndex": 49, "contentStart": 49, "contentEnd": 50, "children": []}]}, {"title": "投标文件的递交", "level": 2, "number": "四、", "headingText": "四、投标文件的递交", "blockIndex": 51, "contentStart": 51, "contentEnd": 55, "children": [{"title": "投标文件的密封和标记", "level": 3, "number": "4.1", "headingText": "4.1 投标文件的密封和标记", "blockIndex": 52, "contentStart": 52, "contentEnd": 53, "children": []}, {"title": "投标截止时间", "level": 3, "number": "4.2", "headingText": "4.2 投标截止时间", "blockIndex": 54, "contentStart": 54, "contentEnd": 55, "children": []}]}, {"title": "开标与评标", "level": 2, "number": "五、", "headingText": "五、开标与评标", "blockIndex": 56, "contentStart": 56, "contentEnd": 62, "children": [{"title": "资格审查", "level": 3, "number": "5.1", "headingText": "5.1 资格审查", "blockIndex": 57, "contentStart": 57, "contentEnd": 60, "children": []}, {"title": "评标方法", "level": 3, "number": "5.2", "headingText": "5.2 评标方法", "blockIndex": 61, "contentStart": 61, "contentEnd": 62, "children": []}]}]}, {"title": "评标办法", "level": 1, "number": "第三章", "headingText": "第三章 评标办法", "blockIndex": 63, "contentStart": 63, "contentEnd": 79, "children": [{"title": "评标方法", "level": 2, "number": "一、", "headingText": "一、评标方法", "blockIndex": 64, "contentStart": 64, "contentEnd": 65, "children": []}, {"title": "评分标准", "level": 2, "number": "二、", "headingText": "二、评分标准", "blockIndex": 66, "contentStart": 66, "contentEnd": 69, "children": []}, {"title": "废标条款", "level": 2, "number": "三、", "headingText": "三、废标条款", "blockIndex": 70, "contentStart": 70, "contentEnd": 79, "children": []}]}, {"title": "合同主要条款", "level": 1, "number": "第四章", "headingText": "第四章 合同主要条款", "blockIndex": 80, "contentStart": 80, "contentEnd": 86, "children": [{"title": "付款方式", "level": 2, "number": "一、", "headingText": "一、付款方式", "blockIndex": 81, "contentStart": 81, "contentEnd": 82, "children": []}, {"title": "履约保证金", "level": 2, "number": "二、", "headingText": "二、履约保证金", "blockIndex": 83, "contentStart": 83, "contentEnd": 84, "children": []}, {"title": "违约责任", "level": 2, "number": "三、", "headingText": "三、违约责任", "blockIndex": 85, "contentStart": 85, "contentEnd": 86, "children": []}]}, {"title": "技术需求", "level": 1, "number": "第五章", "headingText": "第五章 技术需求", "blockIndex": 87, "contentStart": 87, "contentEnd": 99, "children": [{"title": "功能要求", "level": 2, "number": "一、", "headingText": "一、功能要求", "blockIndex": 88, "contentStart": 88, "contentEnd": 94, "children": []}, {"title": "技术参数表", "level": 2, "number": "二、", "headingText": "二、技术参数表", "blockIndex": 95, "contentStart": 95, "contentEnd": 99, "children": []}]}, {"title": "投标文件格式", "level": 1, "number": "第六章", "headingText": "第六章 投标文件格式", "blockIndex": 100, "contentStart": 100, "contentEnd": 108, "children": [{"title": "投标函格式", "level": 2, "number": "一、", "headingText": "一、投标函格式", "blockIndex": 101, "contentStart": 101, "contentEnd": 102, "children": []}, {"title": "授权委托书格式", "level": 2, "number": "二、", "headingText": "二、授权委托书格式", "blockIndex": 103, "contentStart": 103, "contentEnd": 104, "children": []}, {"title": "开标一览表", "level": 2, "number": "三、", "headingText": "三、开标一览表", "blockIndex": 105, "contentStart": 105, "contentEnd": 106, "children": []}, {"title": "投标文件编制要求", "level": 2, "number": "四、", "headingText": "四、投标文件编制要求", "blockIndex": 107, "contentStart": 107, "contentEnd": 108, "children": []}]}], "sectionFlat": [{"title": "招标公告", "level": 1, "number": "第一章", "headingText": "第一章 招标公告", "blockIndex": 4, "contentStart": 4, "contentEnd": 23}, {"title": "招标条件", "level": 2, "number": "一、", "headingText": "一、招标条件", "blockIndex": 5, "contentStart": 5, "contentEnd": 6}, {"title": "项目概况与招标范围", "level": 2, "number": "二、", "headingText": "二、项目概况与招标范围", "blockIndex": 7, "contentStart": 7, "contentEnd": 23}, {"title": "项目基本情况", "level": 3, "number": "2.1", "headingText": "2.1 项目基本情况", "blockIndex": 8, "contentStart": 8, "contentEnd": 10}, {"title": "投标人资格要求", "level": 3, "number": "2.2", "headingText": "2.2 投标人资格要求", "blockIndex": 11, "contentStart": 11, "contentEnd": 17}, {"title": "投标报名及招标文件获取", "level": 3, "number": "2.3", "headingText": "2.3 投标报名及招标文件获取", "blockIndex": 18, "contentStart": 18, "contentEnd": 19}, {"title": "投标文件的递交", "level": 3, "number": "2.4", "headingText": "2.4 投标文件的递交", "blockIndex": 20, "contentStart": 20, "contentEnd": 23}, {"title": "投标人须知", "level": 1, "number": "第二章", "headingText": "第二章 投标人须知", "blockIndex": 24, "contentStart": 24, "contentEnd": 62}, {"title": "总则", "level": 2, "number": "一、", "headingText": "一、总则", "blockIndex": 25, "contentStart": 25, "contentEnd": 29}, {"title": "适用范围", "level": 3, "number": "1.1", "headingText": "1.1 适用范围", "blockIndex": 26, "contentStart": 26, "contentEnd": 27}, {"title": "投标人资格要求", "level": 3, "number": "1.2", "headingText": "1.2 投标人资格要求", "blockIndex": 28, "contentStart": 28, "contentEnd": 29}, {"title": "招标文件", "level": 2, "number": "二、", "headingText": "二、招标文件", "blockIndex": 30, "contentStart": 30, "contentEnd": 32}, {"title": "招标文件的构成", "level": 3, "number": "2.1", "headingText": "2.1 招标文件的构成", "blockIndex": 31, "contentStart": 31, "contentEnd": 32}, {"title": "投标文件的编制", "level": 2, "number": "三、", "headingText": "三、投标文件的编制", "blockIndex": 33, "contentStart": 33, "contentEnd": 50}, {"title": "投标文件的组成", "level": 3, "number": "3.1", "headingText": "3.1 投标文件的组成", "blockIndex": 34, "contentStart": 34, "contentEnd": 44}, {"title": "投标报价", "level": 3, "number": "3.2", "headingText": "3.2 投标报价", "blockIndex": 45, "contentStart": 45, "contentEnd": 46}, {"title": "投标保证金", "level": 3, "number": "3.3", "headingText": "3.3 投标保证金", "blockIndex": 47, "contentStart": 47, "contentEnd": 48}, {"title": "投标有效期", "level": 3, "number": "3.4", "headingText": "3.4 投标有效期", "blockIndex": 49, "contentStart": 49, "contentEnd": 50}, {"title": "投标文件的递交", "level": 2, "number": "四、", "headingText": "四、投标文件的递交", "blockIndex": 51, "contentStart": 51, "contentEnd": 55}, {"title": "投标文件的密封和标记", "level": 3, "number": "4.1", "headingText": "4.1 投标文件的密封和标记", "blockIndex": 52, "contentStart": 52, "contentEnd": 53}, {"title": "投标截止时间", "level": 3, "number": "4.2", "headingText": "4.2 投标截止时间", "blockIndex": 54, "contentStart": 54, "contentEnd": 55}, {"title": "开标与评标", "level": 2, "number": "五、", "headingText": "五、开标与评标", "blockIndex": 56, "contentStart": 56, "contentEnd": 62}, {"title": "资格审查", "level": 3, "number": "5.1", "headingText": "5.1 资格审查", "blockIndex": 57, "contentStart": 57, "contentEnd": 60}, {"title": "评标方法", "level": 3, "number": "5.2", "headingText": "5.2 评标方法", "blockIndex": 61, "contentStart": 61, "contentEnd": 62}, {"title": "评标办法", "level": 1, "number": "第三章", "headingText": "第三章 评标办法", "blockIndex": 63, "contentStart": 63, "contentEnd": 79}, {"title": "评标方法", "level": 2, "number": "一、", "headingText": "一、评标方法", "blockIndex": 64, "contentStart": 64, "contentEnd": 65}, {"title": "评分标准", "level": 2, "number": "二、", "headingText": "二、评分标准", "blockIndex": 66, "contentStart": 66, "contentEnd": 69}, {"title": "废标条款", "level": 2, "number": "三、", "headingText": "三、废标条款", "blockIndex": 70, "contentStart": 70, "contentEnd": 79}, {"title": "合同主要条款", "level": 1, "number": "第四章", "headingText": "第四章 合同主要条款", "blockIndex": 80, "contentStart": 80, "contentEnd": 86}, {"title": "付款方式", "level": 2, "number": "一、", "headingText": "一、付款方式", "blockIndex": 81, "contentStart": 81, "contentEnd": 82}, {"title": "履约保证金", "level": 2, "number": "二、", "headingText": "二、履约保证金", "blockIndex": 83, "contentStart": 83, "contentEnd": 84}, {"title": "违约责任", "level": 2, "number": "三、", "headingText": "三、违约责任", "blockIndex": 85, "contentStart": 85, "contentEnd": 86}, {"title": "技术需求", "level": 1, "number": "第五章", "headingText": "第五章 技术需求", "blockIndex": 87, "contentStart": 87, "contentEnd": 99}, {"title": "功能要求", "level": 2, "number": "一、", "headingText": "一、功能要求", "blockIndex": 88, "contentStart": 88, "contentEnd": 94}, {"title": "技术参数表", "level": 2, "number": "二、", "headingText": "二、技术参数表", "blockIndex": 95, "contentStart": 95, "contentEnd": 99}, {"title": "投标文件格式", "level": 1, "number": "第六章", "headingText": "第六章 投标文件格式", "blockIndex": 100, "contentStart": 100, "contentEnd": 108}, {"title": "投标函格式", "level": 2, "number": "一、", "headingText": "一、投标函格式", "blockIndex": 101, "contentStart": 101, "contentEnd": 102}, {"title": "授权委托书格式", "level": 2, "number": "二、", "headingText": "二、授权委托书格式", "blockIndex": 103, "contentStart": 103, "contentEnd": 104}, {"title": "开标一览表", "level": 2, "number": "三、", "headingText": "三、开标一览表", "blockIndex": 105, "contentStart": 105, "contentEnd": 106}, {"title": "投标文件编制要求", "level": 2, "number": "四、", "headingText": "四、投标文件编制要求", "blockIndex": 107, "contentStart": 107, "contentEnd": 108}], "blocks": [{"index": 0, "type": "paragraph", "text": "某市智慧城市建设项目\n公开招标文件", "styleId": null, "styleName": "", "numId": null, "ilvl": null, "isHeading": false, "headingLevel": null, "number": "", "headingText": "", "section": ""}, {"index": 1, "type": "paragraph", "text": "", "styleId": null, "styleName": "", "numId": null, "ilvl": null, "isHeading": false, "headingLevel": null, "number": "", "headingText": "", "section": ""}, {"index": 2, "type": "paragraph", "text": "项目编号：SC-2026-001\n招标人：某市信息中心\n招标代理：某招标有限公司\n2026年6月", "styleId": null, "styleName": "", "numId": null, "ilvl": null, "isHeading": false, "headingLevel": null, "number": "", "headingText": "", "section": ""}, {"index": 3, "type": "paragraph", "text": "", "styleId": null, "styleName": "", "numId": null, "ilvl": null, "isHeading": false, "headingLevel": null, "number": "", "headingText": "", "section": ""}, {"index": 4, "type": "paragraph", "text": "第一章 招标公告", "styleId": "Heading1", "styleName": "heading 1", "numId": null, "ilvl": null, "isHeading": true, "headingLevel": 1, "number": "第一章", "headingText": "第一章 招标公告", "section": "第一章 招标公告"}, {"index": 5, "type": "paragraph", "text": "一、招标条件", "styleId": "Heading2", "styleName": "heading 2", "numId": null, "ilvl": null, "isHeading": true, "headingLevel": 2, "number": "一、", "headingText": "一、招标条件", "section": "一、招标条件"}, {"index": 6, "type": "paragraph", "text": "本招标项目某市智慧城市建设项目已由某市发展和改革委员会批准建设，招标人为某市信息中心，资金来源为财政资金，出资比例为100%。项目已具备招标条件，现进行公开招标。", "styleId": null, "styleName": "", "numId": null, "ilvl": null, "isHeading": false, "headingLevel": null, "number": "", "headingText": "", "section": "第一章 招标公告 > 一、招标条件"}, {"index": 7, "type": "paragraph", "text": "二、项目概况与招标范围", "styleId": "Heading2", "styleName": "heading 2", "numId": null, "ilvl": null, "isHeading": true, "headingLevel": 2, "number": "二、", "headingText": "二、项目概况与招标范围", "section": "二、项目概况与招标范围"}, {"index": 8, "type": "paragraph", "text": "2.1 项目基本情况", "styleId": "Heading3", "styleName": "heading 3", "numId": null, "ilvl": null, "isHeading": true, "headingLevel": 3, "number": "2.1", "headingText": "2.1 项目基本情况", "section": "2.1 项目基本情况"}, {"index": 9, "type": "table", "rowCount": 6, "colCount": 2, "section": "第一章 招标公告 > 二、项目概况与招标范围 > 2.1 项目基本情况"}, {"index": 10, "type": "paragraph", "text": "", "styleId": null, "styleName": "", "numId": null, "ilvl": null, "isHeading": false, "headingLevel": null, "number": "", "headingText": "", "section": "第一章 招标公告 > 二、项目概况与招标范围 > 2.1 项目基本情况"}, {"index": 11, "type": "paragraph", "text": "2.2 投标人资格要求", "styleId": "Heading3", "styleName": "heading 3", "numId": null, "ilvl": null, "isHeading": true, "headingLevel": 3, "number": "2.2", "headingText": "2.2 投标人资格要求", "section": "2.2 投标人资格要求"}, {"index": 12, "type": "paragraph", "text": "（1）投标人须是在中华人民共和国境内依法注册的独立法人，具有有效营业执照；", "styleId": null, "styleName": "", "numId": null, "ilvl": null, "isHeading": false, "headingLevel": null, "number": "", "headingText": "", "section": "第一章 招标公告 > 二、项目概况与招标范围 > 2.2 投标人资格要求"}, {"index": 13, "type": "paragraph", "text": "（2）投标人须具备信息安全服务资质三级及以上；", "styleId": null, "styleName": "", "numId": null, "ilvl": null, "isHeading": false, "headingLevel": null, "number": "", "headingText": "", "section": "第一章 招标公告 > 二、项目概况与招标范围 > 2.2 投标人资格要求"}, {"index": 14, "type": "paragraph", "text": "（3）投标人须具备建筑智能化工程施工专业承包二级及以上资质；", "styleId": null, "styleName": "", "numId": null, "ilvl": null, "isHeading": false, "headingLevel": null, "number": "", "headingText": "", "section": "第一章 招标公告 > 二、项目概况与招标范围 > 2.2 投标人资格要求"}, {"index": 15, "type": "paragraph", "text": "（4）投标人近三年（2023年1月1日至今）须至少完成1个合同金额不低于200万元的类似项目业绩；", "styleId": null, "styleName": "", "numId": null, "ilvl": null, "isHeading": false, "headingLevel": null, "number": "", "headingText": "", "section": "第一章 招标公告 > 二、项目概况与招标范围 > 2.2 投标人资格要求"}, {"index": 16, "type": "paragraph", "text": "（5）项目负责人须具备信息系统集成项目管理工程师资格证书，且无在建项目；", "styleId": null, "styleName": "", "numId": null, "ilvl": null, "isHeading": false, "headingLevel": null, "number": "", "headingText": "", "section": "第一章 招标公告 > 二、项目概况与招标范围 > 2.2 投标人资格要求"}, {"index": 17, "type": "paragraph", "text": "（6）本项目不接受联合体投标。", "styleId": null, "styleName": "", "numId": null, "ilvl": null, "isHeading": false, "headingLevel": null, "number": "", "headingText": "", "section": "第一章 招标公告 > 二、项目概况与招标范围 > 2.2 投标人资格要求"}, {"index": 18, "type": "paragraph", "text": "2.3 投标报名及招标文件获取", "styleId": "Heading3", "styleName": "heading 3", "numId": null, "ilvl": null, "isHeading": true, "headingLevel": 3, "number": "2.3", "headingText": "2.3 投标报名及招标文件获取", "section": "2.3 投标报名及招标文件获取"}, {"index": 19, "type": "paragraph", "text": "凡有意参加投标者，请于2026年6月10日至2026年6月16日（法定公休日、法定节假日除外），每日上午9:00时至11:30时，下午14:00时至17:00时（北京时间，下同）在某招标有限公司报名。", "styleId": null, "styleName": "", "numId": null, "ilvl": null, "isHeading": false, "headingLevel": null, "number": "", "headingText": "", "section": "第一章 招标公告 > 二、项目概况与招标范围 > 2.3 投标报名及招标文件获取"}, {"index": 20, "type": "paragraph", "text": "2.4 投标文件的递交", "styleId": "Heading3", "styleName": "heading 3", "numId": null, "ilvl": null, "isHeading": true, "headingLevel": 3, "number": "2.4", "headingText": "2.4 投标文件的递交", "section": "2.4 投标文件的递交"}, {"index": 21, "type": "paragraph", "text": "投标文件递交截止时间（开标时间）：2026年7月15日09时30分。", "styleId": null, "styleName": "", "numId": null, "ilvl": null, "isHeading": false, "headingLevel": null, "number": "", "headingText": "", "section": "第一章 招标公告 > 二、项目概况与招标范围 > 2.4 投标文件的递交"}, {"index": 22, "type": "paragraph", "text": "投标文件递交地点：某市公共资源交易中心第一开标室。", "styleId": null, "styleName": "", "numId": null, "ilvl": null, "isHeading": false, "headingLevel": null, "number": "", "headingText": "", "section": "第一章 招标公告 > 二、项目概况与招标范围 > 2.4 投标文件的递交"}, {"index": 23, "type": "paragraph", "text": "逾期送达的或者未送达指定地点的投标文件，招标人不予受理。", "styleId": null, "styleName": "", "numId": null, "ilvl": null, "isHeading": false, "headingLevel": null, "number": "", "headingText": "", "section": "第一章 招标公告 > 二、项目概况与招标范围 > 2.4 投标文件的递交"}, {"index": 24, "type": "paragraph", "text": "第二章 投标人须知", "styleId": "Heading1", "styleName": "heading 1", "numId": null, "ilvl": null, "isHeading": true, "headingLevel": 1, "number": "第二章", "headingText": "第二章 投标人须知", "section": "第二章 投标人须知"}, {"index": 25, "type": "paragraph", "text": "一、总则", "styleId": "Heading2", "styleName": "heading 2", "numId": null, "ilvl": null, "isHeading": true, "headingLevel": 2, "number": "一、", "headingText": "一、总则", "section": "一、总则"}, {"index": 26, "type": "paragraph", "text": "1.1 适用范围", "styleId": "Heading3", "styleName": "heading 3", "numId": null, "ilvl": null, "isHeading": true, "headingLevel": 3, "number": "1.1", "headingText": "1.1 适用范围", "section": "1.1 适用范围"}, {"index": 27, "type": "paragraph", "text": "本须知适用于本招标项目的投标活动。", "styleId": null, "styleName": "", "numId": null, "ilvl": null, "isHeading": false, "headingLevel": null, "number": "", "headingText": "", "section": "第二章 投标人须知 > 一、总则 > 1.1 适用范围"}, {"index": 28, "type": "paragraph", "text": "1.2 投标人资格要求", "styleId": "Heading3", "styleName": "heading 3", "numId": null, "ilvl": null, "isHeading": true, "headingLevel": 3, "number": "1.2", "headingText": "1.2 投标人资格要求", "section": "1.2 投标人资格要求"}, {"index": 29, "type": "paragraph", "text": "投标人应具备承担本招标项目的资质条件、能力和信誉，具体资格要求见第一章2.2款。资格证明文件不满足要求的，其投标作无效投标处理。", "styleId": null, "styleName": "", "numId": null, "ilvl": null, "isHeading": false, "headingLevel": null, "number": "", "headingText": "", "section": "第二章 投标人须知 > 一、总则 > 1.2 投标人资格要求"}, {"index": 30, "type": "paragraph", "text": "二、招标文件", "styleId": "Heading2", "styleName": "heading 2", "numId": null, "ilvl": null, "isHeading": true, "headingLevel": 2, "number": "二、", "headingText": "二、招标文件", "section": "二、招标文件"}, {"index": 31, "type": "paragraph", "text": "2.1 招标文件的构成", "styleId": "Heading3", "styleName": "heading 3", "numId": null, "ilvl": null, "isHeading": true, "headingLevel": 3, "number": "2.1", "headingText": "2.1 招标文件的构成", "section": "2.1 招标文件的构成"}, {"index": 32, "type": "paragraph", "text": "招标文件包括：招标公告、投标人须知、评标办法、合同主要条款、技术需求、投标文件格式。", "styleId": null, "styleName": "", "numId": null, "ilvl": null, "isHeading": false, "headingLevel": null, "number": "", "headingText": "", "section": "第二章 投标人须知 > 二、招标文件 > 2.1 招标文件的构成"}, {"index": 33, "type": "paragraph", "text": "三、投标文件的编制", "styleId": "Heading2", "styleName": "heading 2", "numId": null, "ilvl": null, "isHeading": true, "headingLevel": 2, "number": "三、", "headingText": "三、投标文件的编制", "section": "三、投标文件的编制"}, {"index": 34, "type": "paragraph", "text": "3.1 投标文件的组成", "styleId": "Heading3", "styleName": "heading 3", "numId": null, "ilvl": null, "isHeading": true, "headingLevel": 3, "number": "3.1", "headingText": "3.1 投标文件的组成", "section": "3.1 投标文件的组成"}, {"index": 35, "type": "paragraph", "text": "投标文件应包括下列内容：", "styleId": null, "styleName": "", "numId": null, "ilvl": null, "isHeading": false, "headingLevel": null, "number": "", "headingText": "", "section": "第二章 投标人须知 > 三、投标文件的编制 > 3.1 投标文件的组成"}, {"index": 36, "type": "paragraph", "text": "（1）投标函及投标函附录；", "styleId": null, "styleName": "", "numId": null, "ilvl": null, "isHeading": false, "headingLevel": null, "number": "", "headingText": "", "section": "第二章 投标人须知 > 三、投标文件的编制 > 3.1 投标文件的组成"}, {"index": 37, "type": "paragraph", "text": "（2）法定代表人身份证明或授权委托书；", "styleId": null, "styleName": "", "numId": null, "ilvl": null, "isHeading": false, "headingLevel": null, "number": "", "headingText": "", "section": "第二章 投标人须知 > 三、投标文件的编制 > 3.1 投标文件的组成"}, {"index": 38, "type": "paragraph", "text": "（3）投标保证金交纳凭证；", "styleId": null, "styleName": "", "numId": null, "ilvl": null, "isHeading": false, "headingLevel": null, "number": "", "headingText": "", "section": "第二章 投标人须知 > 三、投标文件的编制 > 3.1 投标文件的组成"}, {"index": 39, "type": "paragraph", "text": "（4）资格证明文件（营业执照、资质证书、业绩证明、人员证书等）；", "styleId": null, "styleName": "", "numId": null, "ilvl": null, "isHeading": false, "headingLevel": null, "number": "", "headingText": "", "section": "第二章 投标人须知 > 三、投标文件的编制 > 3.1 投标文件的组成"}, {"index": 40, "type": "paragraph", "text": "（5）商务文件（商务偏离表）；", "styleId": null, "styleName": "", "numId": null, "ilvl": null, "isHeading": false, "headingLevel": null, "number": "", "headingText": "", "section": "第二章 投标人须知 > 三、投标文件的编制 > 3.1 投标文件的组成"}, {"index": 41, "type": "paragraph", "text": "（6）技术文件（技术方案、技术偏离表）；", "styleId": null, "styleName": "", "numId": null, "ilvl": null, "isHeading": false, "headingLevel": null, "number": "", "headingText": "", "section": "第二章 投标人须知 > 三、投标文件的编制 > 3.1 投标文件的组成"}, {"index": 42, "type": "paragraph", "text": "（7）报价文件（开标一览表、报价明细表）；", "styleId": null, "styleName": "", "numId": null, "ilvl": null, "isHeading": false, "headingLevel": null, "number": "", "headingText": "", "section": "第二章 投标人须知 > 三、投标文件的编制 > 3.1 投标文件的组成"}, {"index": 43, "type": "paragraph", "text": "（8）中小企业声明函（如适用）；", "styleId": null, "styleName": "", "numId": null, "ilvl": null, "isHeading": false, "headingLevel": null, "number": "", "headingText": "", "section": "第二章 投标人须知 > 三、投标文件的编制 > 3.1 投标文件的组成"}, {"index": 44, "type": "paragraph", "text": "（9）招标文件要求的其他材料。", "styleId": null, "styleName": "", "numId": null, "ilvl": null, "isHeading": false, "headingLevel": null, "number": "", "headingText": "", "section": "第二章 投标人须知 > 三、投标文件的编制 > 3.1 投标文件的组成"}, {"index": 45, "type": "paragraph", "text": "3.2 投标报价", "styleId": "Heading3", "styleName": "heading 3", "numId": null, "ilvl": null, "isHeading": true, "headingLevel": 3, "number": "3.2", "headingText": "3.2 投标报价", "section": "3.2 投标报价"}, {"index": 46, "type": "paragraph", "text": "投标报价应包括完成本招标项目所需的全部费用。投标报价超过最高限价的，其投标将作为无效投标处理。本项目最高限价为475万元。", "styleId": null, "styleName": "", "numId": null, "ilvl": null, "isHeading": false, "headingLevel": null, "number": "", "headingText": "", "section": "第二章 投标人须知 > 三、投标文件的编制 > 3.2 投标报价"}, {"index": 47, "type": "paragraph", "text": "3.3 投标保证金", "styleId": "Heading3", "styleName": "heading 3", "numId": null, "ilvl": null, "isHeading": true, "headingLevel": 3, "number": "3.3", "headingText": "3.3 投标保证金", "section": "3.3 投标保证金"}, {"index": 48, "type": "paragraph", "text": "投标人应提交投标保证金人民币10万元。未按招标文件要求提交投标保证金的，招标人将否决其投标。保证金须在投标截止时间前到账。", "styleId": null, "styleName": "", "numId": null, "ilvl": null, "isHeading": false, "headingLevel": null, "number": "", "headingText": "", "section": "第二章 投标人须知 > 三、投标文件的编制 > 3.3 投标保证金"}, {"index": 49, "type": "paragraph", "text": "3.4 投标有效期", "styleId": "Heading3", "styleName": "heading 3", "numId": null, "ilvl": null, "isHeading": true, "headingLevel": 3, "number": "3.4", "headingText": "3.4 投标有效期", "section": "3.4 投标有效期"}, {"index": 50, "type": "paragraph", "text": "投标有效期为自投标截止之日起90个日历天。", "styleId": null, "styleName": "", "numId": null, "ilvl": null, "isHeading": false, "headingLevel": null, "number": "", "headingText": "", "section": "第二章 投标人须知 > 三、投标文件的编制 > 3.4 投标有效期"}, {"index": 51, "type": "paragraph", "text": "四、投标文件的递交", "styleId": "Heading2", "styleName": "heading 2", "numId": null, "ilvl": null, "isHeading": true, "headingLevel": 2, "number": "四、", "headingText": "四、投标文件的递交", "section": "四、投标文件的递交"}, {"index": 52, "type": "paragraph", "text": "4.1 投标文件的密封和标记", "styleId": "Heading3", "styleName": "heading 3", "numId": null, "ilvl": null, "isHeading": true, "headingLevel": 3, "number": "4.1", "headingText": "4.1 投标文件的密封和标记", "section": "4.1 投标文件的密封和标记"}, {"index": 53, "type": "paragraph", "text": "投标人应将投标文件密封递交。投标文件未按要求密封的，招标人将不予受理。投标文件封面须加盖投标人公章并由法定代表人或其委托代理人签字。未加盖公章或未签字的投标文件视为无效投标。", "styleId": null, "styleName": "", "numId": null, "ilvl": null, "isHeading": false, "headingLevel": null, "number": "", "headingText": "", "section": "第二章 投标人须知 > 四、投标文件的递交 > 4.1 投标文件的密封和标记"}, {"index": 54, "type": "paragraph", "text": "4.2 投标截止时间", "styleId": "Heading3", "styleName": "heading 3", "numId": null, "ilvl": null, "isHeading": true, "headingLevel": 3, "number": "4.2", "headingText": "4.2 投标截止时间", "section": "4.2 投标截止时间"}, {"index": 55, "type": "paragraph", "text": "投标人须在2026年7月15日09时30分前递交投标文件。逾期送达的投标文件，招标人不予受理。", "styleId": null, "styleName": "", "numId": null, "ilvl": null, "isHeading": false, "headingLevel": null, "number": "", "headingText": "", "section": "第二章 投标人须知 > 四、投标文件的递交 > 4.2 投标截止时间"}, {"index": 56, "type": "paragraph", "text": "五、开标与评标", "styleId": "Heading2", "styleName": "heading 2", "numId": null, "ilvl": null, "isHeading": true, "headingLevel": 2, "number": "五、", "headingText": "五、开标与评标", "section": "五、开标与评标"}, {"index": 57, "type": "paragraph", "text": "5.1 资格审查", "styleId": "Heading3", "styleName": "heading 3", "numId": null, "ilvl": null, "isHeading": true, "headingLevel": 3, "number": "5.1", "headingText": "5.1 资格审查", "section": "5.1 资格审查"}, {"index": 58, "type": "paragraph", "text": "招标人将对投标人进行资格审查。资格审查不合格的投标人，其投标作无效投标处理。资格审查标准见下表：", "styleId": null, "styleName": "", "numId": null, "ilvl": null, "isHeading": false, "headingLevel": null, "number": "", "headingText": "", "section": "第二章 投标人须知 > 五、开标与评标 > 5.1 资格审查"}, {"index": 59, "type": "table", "rowCount": 5, "colCount": 4, "section": "第二章 投标人须知 > 五、开标与评标 > 5.1 资格审查"}, {"index": 60, "type": "paragraph", "text": "", "styleId": null, "styleName": "", "numId": null, "ilvl": null, "isHeading": false, "headingLevel": null, "number": "", "headingText": "", "section": "第二章 投标人须知 > 五、开标与评标 > 5.1 资格审查"}, {"index": 61, "type": "paragraph", "text": "5.2 评标方法", "styleId": "Heading3", "styleName": "heading 3", "numId": null, "ilvl": null, "isHeading": true, "headingLevel": 3, "number": "5.2", "headingText": "5.2 评标方法", "section": "5.2 评标方法"}, {"index": 62, "type": "paragraph", "text": "本项目采用综合评分法，满分100分。其中价格分30分、技术分50分、商务分20分。", "styleId": null, "styleName": "", "numId": null, "ilvl": null, "isHeading": false, "headingLevel": null, "number": "", "headingText": "", "section": "第二章 投标人须知 > 五、开标与评标 > 5.2 评标方法"}, {"index": 63, "type": "paragraph", "text": "第三章 评标办法", "styleId": "Heading1", "styleName": "heading 1", "numId": null, "ilvl": null, "isHeading": true, "headingLevel": 1, "number": "第三章", "headingText": "第三章 评标办法", "section": "第三章 评标办法"}, {"index": 64, "type": "paragraph", "text": "一、评标方法", "styleId": "Heading2", "styleName": "heading 2", "numId": null, "ilvl": null, "isHeading": true, "headingLevel": 2, "number": "一、", "headingText": "一、评标方法", "section": "一、评标方法"}, {"index": 65, "type": "paragraph", "text": "本项目采用综合评分法。评标委员会按照本章规定的评分标准对通过资格审查的投标文件进行评分，得分最高的投标人为中标候选人。", "styleId": null, "styleName": "", "numId": null, "ilvl": null, "isHeading": false, "headingLevel": null, "number": "", "headingText": "", "section": "第三章 评标办法 > 一、评标方法"}, {"index": 66, "type": "paragraph", "text": "二、评分标准", "styleId": "Heading2", "styleName": "heading 2", "numId": null, "ilvl": null, "isHeading": true, "headingLevel": 2, "number": "二、", "headingText": "二、评分标准", "section": "二、评分标准"}, {"index": 67, "type": "paragraph", "text": "评分标准如下表所示：", "styleId": null, "styleName": "", "numId": null, "ilvl": null, "isHeading": false, "headingLevel": null, "number": "", "headingText": "", "section": "第三章 评标办法 > 二、评分标准"}, {"index": 68, "type": "table", "rowCount": 10, "colCount": 5, "section": "第三章 评标办法 > 二、评分标准"}, {"index": 69, "type": "paragraph", "text": "", "styleId": null, "styleName": "", "numId": null, "ilvl": null, "isHeading": false, "headingLevel": null, "number": "", "headingText": "", "section": "第三章 评标办法 > 二、评分标准"}, {"index": 70, "type": "paragraph", "text": "三、废标条款", "styleId": "Heading2", "styleName": "heading 2", "numId": null, "ilvl": null, "isHeading": true, "headingLevel": 2, "number": "三、", "headingText": "三、废标条款", "section": "三、废标条款"}, {"index": 71, "type": "paragraph", "text": "出现下列情形之一的，作无效投标处理：", "styleId": null, "styleName": "", "numId": null, "ilvl": null, "isHeading": false, "headingLevel": null, "number": "", "headingText": "", "section": "第三章 评标办法 > 三、废标条款"}, {"index": 72, "type": "paragraph", "text": "（1）投标文件未按招标文件要求密封的；", "styleId": null, "styleName": "", "numId": null, "ilvl": null, "isHeading": false, "headingLevel": null, "number": "", "headingText": "", "section": "第三章 评标办法 > 三、废标条款"}, {"index": 73, "type": "paragraph", "text": "（2）投标文件未加盖投标人公章或未经法定代表人或其委托代理人签字的；", "styleId": null, "styleName": "", "numId": null, "ilvl": null, "isHeading": false, "headingLevel": null, "number": "", "headingText": "", "section": "第三章 评标办法 > 三、废标条款"}, {"index": 74, "type": "paragraph", "text": "（3）投标报价超过最高限价的；", "styleId": null, "styleName": "", "numId": null, "ilvl": null, "isHeading": false, "headingLevel": null, "number": "", "headingText": "", "section": "第三章 评标办法 > 三、废标条款"}, {"index": 75, "type": "paragraph", "text": "（4）未按招标文件要求提交投标保证金的；", "styleId": null, "styleName": "", "numId": null, "ilvl": null, "isHeading": false, "headingLevel": null, "number": "", "headingText": "", "section": "第三章 评标办法 > 三、废标条款"}, {"index": 76, "type": "paragraph", "text": "（5）投标有效期不满足招标文件要求的；", "styleId": null, "styleName": "", "numId": null, "ilvl": null, "isHeading": false, "headingLevel": null, "number": "", "headingText": "", "section": "第三章 评标办法 > 三、废标条款"}, {"index": 77, "type": "paragraph", "text": "（6）资格证明文件不满足招标文件要求的；", "styleId": null, "styleName": "", "numId": null, "ilvl": null, "isHeading": false, "headingLevel": null, "number": "", "headingText": "", "section": "第三章 评标办法 > 三、废标条款"}, {"index": 78, "type": "paragraph", "text": "（7）未按要求提供技术偏离表或商务偏离表的；", "styleId": null, "styleName": "", "numId": null, "ilvl": null, "isHeading": false, "headingLevel": null, "number": "", "headingText": "", "section": "第三章 评标办法 > 三、废标条款"}, {"index": 79, "type": "paragraph", "text": "（8）逾期送达投标文件的。", "styleId": null, "styleName": "", "numId": null, "ilvl": null, "isHeading": false, "headingLevel": null, "number": "", "headingText": "", "section": "第三章 评标办法 > 三、废标条款"}, {"index": 80, "type": "paragraph", "text": "第四章 合同主要条款", "styleId": "Heading1", "styleName": "heading 1", "numId": null, "ilvl": null, "isHeading": true, "headingLevel": 1, "number": "第四章", "headingText": "第四章 合同主要条款", "section": "第四章 合同主要条款"}, {"index": 81, "type": "paragraph", "text": "一、付款方式", "styleId": "Heading2", "styleName": "heading 2", "numId": null, "ilvl": null, "isHeading": true, "headingLevel": 2, "number": "一、", "headingText": "一、付款方式", "section": "一、付款方式"}, {"index": 82, "type": "paragraph", "text": "合同签订后支付合同总价的30%预付款；货到验收合格后支付60%；剩余10%作为质量保证金，质保期满后无息退还。", "styleId": null, "styleName": "", "numId": null, "ilvl": null, "isHeading": false, "headingLevel": null, "number": "", "headingText": "", "section": "第四章 合同主要条款 > 一、付款方式"}, {"index": 83, "type": "paragraph", "text": "二、履约保证金", "styleId": "Heading2", "styleName": "heading 2", "numId": null, "ilvl": null, "isHeading": true, "headingLevel": 2, "number": "二、", "headingText": "二、履约保证金", "section": "二、履约保证金"}, {"index": 84, "type": "paragraph", "text": "中标人应在签订合同前向招标人提交合同总价5%的履约保证金。", "styleId": null, "styleName": "", "numId": null, "ilvl": null, "isHeading": false, "headingLevel": null, "number": "", "headingText": "", "section": "第四章 合同主要条款 > 二、履约保证金"}, {"index": 85, "type": "paragraph", "text": "三、违约责任", "styleId": "Heading2", "styleName": "heading 2", "numId": null, "ilvl": null, "isHeading": true, "headingLevel": 2, "number": "三、", "headingText": "三、违约责任", "section": "三、违约责任"}, {"index": 86, "type": "paragraph", "text": "因中标人原因导致逾期交付的，每逾期一日按合同总价的0.5‰支付违约金，逾期超过30日的，招标人有权解除合同并没收履约保证金。", "styleId": null, "styleName": "", "numId": null, "ilvl": null, "isHeading": false, "headingLevel": null, "number": "", "headingText": "", "section": "第四章 合同主要条款 > 三、违约责任"}, {"index": 87, "type": "paragraph", "text": "第五章 技术需求", "styleId": "Heading1", "styleName": "heading 1", "numId": null, "ilvl": null, "isHeading": true, "headingLevel": 1, "number": "第五章", "headingText": "第五章 技术需求", "section": "第五章 技术需求"}, {"index": 88, "type": "paragraph", "text": "一、功能要求", "styleId": "Heading2", "styleName": "heading 2", "numId": null, "ilvl": null, "isHeading": true, "headingLevel": 2, "number": "一、", "headingText": "一、功能要求", "section": "一、功能要求"}, {"index": 89, "type": "paragraph", "text": "系统应满足以下功能要求：", "styleId": null, "styleName": "", "numId": null, "ilvl": null, "isHeading": false, "headingLevel": null, "number": "", "headingText": "", "section": "第五章 技术需求 > 一、功能要求"}, {"index": 90, "type": "paragraph", "text": "建设统一的城市信息资源目录与数据共享交换平台；", "styleId": null, "styleName": "", "numId": "100", "ilvl": "0", "isHeading": false, "headingLevel": null, "number": "", "headingText": "", "section": "第五章 技术需求 > 一、功能要求"}, {"index": 91, "type": "paragraph", "text": "实现与不少于10个市级部门业务系统的数据对接；", "styleId": null, "styleName": "", "numId": "100", "ilvl": "0", "isHeading": false, "headingLevel": null, "number": "", "headingText": "", "section": "第五章 技术需求 > 一、功能要求"}, {"index": 92, "type": "paragraph", "text": "提供大数据分析研判与可视化决策支持功能；", "styleId": null, "styleName": "", "numId": "100", "ilvl": "0", "isHeading": false, "headingLevel": null, "number": "", "headingText": "", "section": "第五章 技术需求 > 一、功能要求"}, {"index": 93, "type": "paragraph", "text": "建设城市运行指挥中心大屏展示系统；", "styleId": null, "styleName": "", "numId": "100", "ilvl": "0", "isHeading": false, "headingLevel": null, "number": "", "headingText": "", "section": "第五章 技术需求 > 一、功能要求"}, {"index": 94, "type": "paragraph", "text": "提供移动端 APP，支持随时随地查看城市运行态势。", "styleId": null, "styleName": "", "numId": "100", "ilvl": "0", "isHeading": false, "headingLevel": null, "number": "", "headingText": "", "section": "第五章 技术需求 > 一、功能要求"}, {"index": 95, "type": "paragraph", "text": "二、技术参数表", "styleId": "Heading2", "styleName": "heading 2", "numId": null, "ilvl": null, "isHeading": true, "headingLevel": 2, "number": "二、", "headingText": "二、技术参数表", "section": "二、技术参数表"}, {"index": 96, "type": "paragraph", "text": "主要设备技术参数要求如下：", "styleId": null, "styleName": "", "numId": null, "ilvl": null, "isHeading": false, "headingLevel": null, "number": "", "headingText": "", "section": "第五章 技术需求 > 二、技术参数表"}, {"index": 97, "type": "table", "rowCount": 6, "colCount": 4, "section": "第五章 技术需求 > 二、技术参数表"}, {"index": 98, "type": "paragraph", "text": "", "styleId": null, "styleName": "", "numId": null, "ilvl": null, "isHeading": false, "headingLevel": null, "number": "", "headingText": "", "section": "第五章 技术需求 > 二、技术参数表"}, {"index": 99, "type": "paragraph", "text": "注：标注为\"是\"的技术参数为实质性要求，投标人不满足的作无效投标处理。", "styleId": null, "styleName": "", "numId": null, "ilvl": null, "isHeading": false, "headingLevel": null, "number": "", "headingText": "", "section": "第五章 技术需求 > 二、技术参数表"}, {"index": 100, "type": "paragraph", "text": "第六章 投标文件格式", "styleId": "Heading1", "styleName": "heading 1", "numId": null, "ilvl": null, "isHeading": true, "headingLevel": 1, "number": "第六章", "headingText": "第六章 投标文件格式", "section": "第六章 投标文件格式"}, {"index": 101, "type": "paragraph", "text": "一、投标函格式", "styleId": "Heading2", "styleName": "heading 2", "numId": null, "ilvl": null, "isHeading": true, "headingLevel": 2, "number": "一、", "headingText": "一、投标函格式", "section": "一、投标函格式"}, {"index": 102, "type": "paragraph", "text": "（投标函格式略，投标人须按本格式编制投标函，加盖公章并由法定代表人签字。）", "styleId": null, "styleName": "", "numId": null, "ilvl": null, "isHeading": false, "headingLevel": null, "number": "", "headingText": "", "section": "第六章 投标文件格式 > 一、投标函格式"}, {"index": 103, "type": "paragraph", "text": "二、授权委托书格式", "styleId": "Heading2", "styleName": "heading 2", "numId": null, "ilvl": null, "isHeading": true, "headingLevel": 2, "number": "二、", "headingText": "二、授权委托书格式", "section": "二、授权委托书格式"}, {"index": 104, "type": "paragraph", "text": "（授权委托书格式略，须加盖公章。）", "styleId": null, "styleName": "", "numId": null, "ilvl": null, "isHeading": false, "headingLevel": null, "number": "", "headingText": "", "section": "第六章 投标文件格式 > 二、授权委托书格式"}, {"index": 105, "type": "paragraph", "text": "三、开标一览表", "styleId": "Heading2", "styleName": "heading 2", "numId": null, "ilvl": null, "isHeading": true, "headingLevel": 2, "number": "三、", "headingText": "三、开标一览表", "section": "三、开标一览表"}, {"index": 106, "type": "table", "rowCount": 3, "colCount": 3, "section": "第六章 投标文件格式 > 三、开标一览表"}, {"index": 107, "type": "paragraph", "text": "四、投标文件编制要求", "styleId": "Heading2", "styleName": "heading 2", "numId": null, "ilvl": null, "isHeading": true, "headingLevel": 2, "number": "四、", "headingText": "四、投标文件编制要求", "section": "四、投标文件编制要求"}, {"index": 108, "type": "paragraph", "text": "投标文件须提供正本1份、副本5份，电子版（U盘）1份。投标文件须逐页加盖投标人公章。未逐页盖章的，视为无效投标。", "styleId": null, "styleName": "", "numId": null, "ilvl": null, "isHeading": false, "headingLevel": null, "number": "", "headingText": "", "section": "第六章 投标文件格式 > 四、投标文件编制要求"}], "tables": [{"blockIndex": 9, "rowCount": 6, "colCount": 2, "caption": "2.1 项目基本情况", "rows": [[{"text": "项目名称", "rowIndex": 0, "colIndex": 0, "rowSpan": 1, "colSpan": 1, "hasNestedTable": false, "isHeader": true}, {"text": "某市智慧城市建设项目", "rowIndex": 0, "colIndex": 1, "rowSpan": 1, "colSpan": 1, "hasNestedTable": false, "isHeader": true}], [{"text": "项目编号", "rowIndex": 1, "colIndex": 0, "rowSpan": 1, "colSpan": 1, "hasNestedTable": false, "isHeader": false}, {"text": "SC-2026-001", "rowIndex": 1, "colIndex": 1, "rowSpan": 1, "colSpan": 1, "hasNestedTable": false, "isHeader": false}], [{"text": "招标人", "rowIndex": 2, "colIndex": 0, "rowSpan": 1, "colSpan": 1, "hasNestedTable": false, "isHeader": false}, {"text": "某市信息中心", "rowIndex": 2, "colIndex": 1, "rowSpan": 1, "colSpan": 1, "hasNestedTable": false, "isHeader": false}], [{"text": "招标代理", "rowIndex": 3, "colIndex": 0, "rowSpan": 1, "colSpan": 1, "hasNestedTable": false, "isHeader": false}, {"text": "某招标有限公司", "rowIndex": 3, "colIndex": 1, "rowSpan": 1, "colSpan": 1, "hasNestedTable": false, "isHeader": false}], [{"text": "预算金额", "rowIndex": 4, "colIndex": 0, "rowSpan": 1, "colSpan": 1, "hasNestedTable": false, "isHeader": false}, {"text": "人民币 500 万元（最高限价 475 万元）", "rowIndex": 4, "colIndex": 1, "rowSpan": 1, "colSpan": 1, "hasNestedTable": false, "isHeader": false}], [{"text": "交货期", "rowIndex": 5, "colIndex": 0, "rowSpan": 1, "colSpan": 1, "hasNestedTable": false, "isHeader": false}, {"text": "合同签订后 90 日历天内交付", "rowIndex": 5, "colIndex": 1, "rowSpan": 1, "colSpan": 1, "hasNestedTable": false, "isHeader": false}]]}, {"blockIndex": 59, "rowCount": 5, "colCount": 4, "caption": "招标人将对投标人进行资格审查。资格审查不合格的投标人，其投标作无效投标处理。资格审查标准见下表：", "rows": [[{"text": "序号", "rowIndex": 0, "colIndex": 0, "rowSpan": 1, "colSpan": 1, "hasNestedTable": false, "isHeader": true}, {"text": "审查因素", "rowIndex": 0, "colIndex": 1, "rowSpan": 1, "colSpan": 1, "hasNestedTable": false, "isHeader": true}, {"text": "审查标准", "rowIndex": 0, "colIndex": 2, "rowSpan": 1, "colSpan": 1, "hasNestedTable": false, "isHeader": true}, {"text": "审查结论", "rowIndex": 0, "colIndex": 3, "rowSpan": 1, "colSpan": 1, "hasNestedTable": false, "isHeader": true}], [{"text": "1", "rowIndex": 1, "colIndex": 0, "rowSpan": 2, "colSpan": 1, "hasNestedTable": false, "isHeader": false}, {"text": "营业执照", "rowIndex": 1, "colIndex": 1, "rowSpan": 1, "colSpan": 1, "hasNestedTable": false, "isHeader": false}, {"text": "提供有效营业执照副本复印件并加盖公章", "rowIndex": 1, "colIndex": 2, "rowSpan": 1, "colSpan": 1, "hasNestedTable": false, "isHeader": false}, {"text": "合格/不合格", "rowIndex": 1, "colIndex": 3, "rowSpan": 4, "colSpan": 1, "hasNestedTable": false, "isHeader": false}], [{"text": "资质证书", "rowIndex": 2, "colIndex": 1, "rowSpan": 1, "colSpan": 1, "hasNestedTable": false, "isHeader": false}, {"text": "信息安全服务资质三级及以上、智能化施工二级及以上", "rowIndex": 2, "colIndex": 2, "rowSpan": 1, "colSpan": 1, "hasNestedTable": false, "isHeader": false}], [{"text": "2", "rowIndex": 3, "colIndex": 0, "rowSpan": 1, "colSpan": 1, "hasNestedTable": false, "isHeader": false}, {"text": "业绩证明", "rowIndex": 3, "colIndex": 1, "rowSpan": 1, "colSpan": 1, "hasNestedTable": false, "isHeader": false}, {"text": "近三年1个200万元以上类似项目合同复印件", "rowIndex": 3, "colIndex": 2, "rowSpan": 1, "colSpan": 1, "hasNestedTable": false, "isHeader": false}], [{"text": "3", "rowIndex": 4, "colIndex": 0, "rowSpan": 1, "colSpan": 1, "hasNestedTable": false, "isHeader": false}, {"text": "人员证书", "rowIndex": 4, "colIndex": 1, "rowSpan": 1, "colSpan": 1, "hasNestedTable": false, "isHeader": false}, {"text": "项目负责人信息系统集成项目管理工程师证书", "rowIndex": 4, "colIndex": 2, "rowSpan": 1, "colSpan": 1, "hasNestedTable": false, "isHeader": false}]]}, {"blockIndex": 68, "rowCount": 10, "colCount": 5, "caption": "评分标准如下表所示：", "rows": [[{"text": "评审因素", "rowIndex": 0, "colIndex": 0, "rowSpan": 1, "colSpan": 1, "hasNestedTable": false, "isHeader": true}, {"text": "评分项", "rowIndex": 0, "colIndex": 1, "rowSpan": 1, "colSpan": 1, "hasNestedTable": false, "isHeader": true}, {"text": "评分标准", "rowIndex": 0, "colIndex": 2, "rowSpan": 1, "colSpan": 1, "hasNestedTable": false, "isHeader": true}, {"text": "分值", "rowIndex": 0, "colIndex": 3, "rowSpan": 1, "colSpan": 1, "hasNestedTable": false, "isHeader": true}, {"text": "属性", "rowIndex": 0, "colIndex": 4, "rowSpan": 1, "colSpan": 1, "hasNestedTable": false, "isHeader": true}], [{"text": "价格分", "rowIndex": 1, "colIndex": 0, "rowSpan": 1, "colSpan": 1, "hasNestedTable": false, "isHeader": false}, {"text": "投标报价", "rowIndex": 1, "colIndex": 1, "rowSpan": 1, "colSpan": 1, "hasNestedTable": false, "isHeader": false}, {"text": "以有效投标人的最低评标价为基准价，投标报价得分=（基准价/投标报价）×30", "rowIndex": 1, "colIndex": 2, "rowSpan": 1, "colSpan": 1, "hasNestedTable": false, "isHeader": false}, {"text": "30", "rowIndex": 1, "colIndex": 3, "rowSpan": 1, "colSpan": 1, "hasNestedTable": false, "isHeader": false}, {"text": "客观分", "rowIndex": 1, "colIndex": 4, "rowSpan": 1, "colSpan": 1, "hasNestedTable": false, "isHeader": false}], [{"text": "技术分", "rowIndex": 2, "colIndex": 0, "rowSpan": 4, "colSpan": 1, "hasNestedTable": false, "isHeader": false}, {"text": "技术方案", "rowIndex": 2, "colIndex": 1, "rowSpan": 1, "colSpan": 1, "hasNestedTable": false, "isHeader": false}, {"text": "方案科学合理、针对性强，优18-25分，良12-17分，一般6-11分", "rowIndex": 2, "colIndex": 2, "rowSpan": 1, "colSpan": 1, "hasNestedTable": false, "isHeader": false}, {"text": "25", "rowIndex": 2, "colIndex": 3, "rowSpan": 1, "colSpan": 1, "hasNestedTable": false, "isHeader": false}, {"text": "主观分", "rowIndex": 2, "colIndex": 4, "rowSpan": 1, "colSpan": 1, "hasNestedTable": false, "isHeader": false}], [{"text": "项目实施进度", "rowIndex": 3, "colIndex": 1, "rowSpan": 1, "colSpan": 1, "hasNestedTable": false, "isHeader": false}, {"text": "进度安排合理、保障措施可行，优7-10分，良4-6分，一般1-3分", "rowIndex": 3, "colIndex": 2, "rowSpan": 1, "colSpan": 1, "hasNestedTable": false, "isHeader": false}, {"text": "10", "rowIndex": 3, "colIndex": 3, "rowSpan": 1, "colSpan": 1, "hasNestedTable": false, "isHeader": false}, {"text": "主观分", "rowIndex": 3, "colIndex": 4, "rowSpan": 1, "colSpan": 1, "hasNestedTable": false, "isHeader": false}], [{"text": "售后服务方案", "rowIndex": 4, "colIndex": 1, "rowSpan": 1, "colSpan": 1, "hasNestedTable": false, "isHeader": false}, {"text": "售后服务体系完善，响应时间承诺优于要求的酌情加分", "rowIndex": 4, "colIndex": 2, "rowSpan": 1, "colSpan": 1, "hasNestedTable": false, "isHeader": false}, {"text": "8", "rowIndex": 4, "colIndex": 3, "rowSpan": 1, "colSpan": 1, "hasNestedTable": false, "isHeader": false}, {"text": "主观分", "rowIndex": 4, "colIndex": 4, "rowSpan": 1, "colSpan": 1, "hasNestedTable": false, "isHeader": false}], [{"text": "技术参数响应", "rowIndex": 5, "colIndex": 1, "rowSpan": 1, "colSpan": 1, "hasNestedTable": false, "isHeader": false}, {"text": "完全响应技术参数要求得7分，每负偏离一项扣1分", "rowIndex": 5, "colIndex": 2, "rowSpan": 1, "colSpan": 1, "hasNestedTable": false, "isHeader": false}, {"text": "7", "rowIndex": 5, "colIndex": 3, "rowSpan": 1, "colSpan": 1, "hasNestedTable": false, "isHeader": false}, {"text": "客观分", "rowIndex": 5, "colIndex": 4, "rowSpan": 1, "colSpan": 1, "hasNestedTable": false, "isHeader": false}], [{"text": "商务分", "rowIndex": 6, "colIndex": 0, "rowSpan": 2, "colSpan": 1, "hasNestedTable": false, "isHeader": false}, {"text": "企业业绩", "rowIndex": 6, "colIndex": 1, "rowSpan": 1, "colSpan": 1, "hasNestedTable": false, "isHeader": false}, {"text": "每提供一个200万元以上类似项目得2分，最高10分", "rowIndex": 6, "colIndex": 2, "rowSpan": 1, "colSpan": 1, "hasNestedTable": false, "isHeader": false}, {"text": "10", "rowIndex": 6, "colIndex": 3, "rowSpan": 1, "colSpan": 1, "hasNestedTable": false, "isHeader": false}, {"text": "客观分", "rowIndex": 6, "colIndex": 4, "rowSpan": 1, "colSpan": 1, "hasNestedTable": false, "isHeader": false}], [{"text": "企业资质", "rowIndex": 7, "colIndex": 1, "rowSpan": 3, "colSpan": 1, "hasNestedTable": false, "isHeader": false}, {"text": "具有信息安全服务资质二级及以上加5分；具有CMMI3级及以上加5分", "rowIndex": 7, "colIndex": 2, "rowSpan": 3, "colSpan": 1, "hasNestedTable": false, "isHeader": false}, {"text": "10", "rowIndex": 7, "colIndex": 3, "rowSpan": 1, "colSpan": 1, "hasNestedTable": false, "isHeader": false}, {"text": "客观分", "rowIndex": 7, "colIndex": 4, "rowSpan": 1, "colSpan": 1, "hasNestedTable": false, "isHeader": false}], [{"text": "合计", "rowIndex": 8, "colIndex": 0, "rowSpan": 1, "colSpan": 3, "hasNestedTable": false, "isHeader": false}, {"text": "100", "rowIndex": 8, "colIndex": 3, "rowSpan": 2, "colSpan": 1, "hasNestedTable": false, "isHeader": false}, {"text": "—", "rowIndex": 8, "colIndex": 4, "rowSpan": 2, "colSpan": 1, "hasNestedTable": false, "isHeader": false}], [{"text": "注：投标报价超过最高限价的、未按要求提供资格证明文件的、未加盖公章的，作无效投标处理。", "rowIndex": 9, "colIndex": 0, "rowSpan": 1, "colSpan": 5, "hasNestedTable": false, "isHeader": false}]]}, {"blockIndex": 97, "rowCount": 6, "colCount": 4, "caption": "主要设备技术参数要求如下：", "rows": [[{"text": "序号", "rowIndex": 0, "colIndex": 0, "rowSpan": 1, "colSpan": 1, "hasNestedTable": false, "isHeader": true}, {"text": "设备名称", "rowIndex": 0, "colIndex": 1, "rowSpan": 1, "colSpan": 1, "hasNestedTable": false, "isHeader": true}, {"text": "技术参数要求", "rowIndex": 0, "colIndex": 2, "rowSpan": 1, "colSpan": 1, "hasNestedTable": false, "isHeader": true}, {"text": "是否实质性要求", "rowIndex": 0, "colIndex": 3, "rowSpan": 1, "colSpan": 1, "hasNestedTable": false, "isHeader": true}], [{"text": "1", "rowIndex": 1, "colIndex": 0, "rowSpan": 1, "colSpan": 1, "hasNestedTable": false, "isHeader": false}, {"text": "应用服务器", "rowIndex": 1, "colIndex": 1, "rowSpan": 1, "colSpan": 1, "hasNestedTable": false, "isHeader": false}, {"text": "CPU≥2颗16核，内存≥128GB，硬盘≥2×1.2TB SAS，冗余电源", "rowIndex": 1, "colIndex": 2, "rowSpan": 1, "colSpan": 1, "hasNestedTable": false, "isHeader": false}, {"text": "是", "rowIndex": 1, "colIndex": 3, "rowSpan": 1, "colSpan": 1, "hasNestedTable": false, "isHeader": false}], [{"text": "2", "rowIndex": 2, "colIndex": 0, "rowSpan": 1, "colSpan": 1, "hasNestedTable": false, "isHeader": false}, {"text": "数据库服务器", "rowIndex": 2, "colIndex": 1, "rowSpan": 1, "colSpan": 1, "hasNestedTable": false, "isHeader": false}, {"text": "CPU≥2颗24核，内存≥256GB，硬盘≥8×1.8TB SAS，支持RAID5", "rowIndex": 2, "colIndex": 2, "rowSpan": 1, "colSpan": 1, "hasNestedTable": false, "isHeader": false}, {"text": "是", "rowIndex": 2, "colIndex": 3, "rowSpan": 1, "colSpan": 1, "hasNestedTable": false, "isHeader": false}], [{"text": "3", "rowIndex": 3, "colIndex": 0, "rowSpan": 1, "colSpan": 1, "hasNestedTable": false, "isHeader": false}, {"text": "核心交换机", "rowIndex": 3, "colIndex": 1, "rowSpan": 1, "colSpan": 1, "hasNestedTable": false, "isHeader": false}, {"text": "交换容量≥2.56Tbps，端口≥48个千兆+4个万兆光口", "rowIndex": 3, "colIndex": 2, "rowSpan": 1, "colSpan": 1, "hasNestedTable": false, "isHeader": false}, {"text": "是", "rowIndex": 3, "colIndex": 3, "rowSpan": 1, "colSpan": 1, "hasNestedTable": false, "isHeader": false}], [{"text": "4", "rowIndex": 4, "colIndex": 0, "rowSpan": 1, "colSpan": 1, "hasNestedTable": false, "isHeader": false}, {"text": "大屏显示单元", "rowIndex": 4, "colIndex": 1, "rowSpan": 1, "colSpan": 1, "hasNestedTable": false, "isHeader": false}, {"text": "LED显示屏，像素间距≤1.25mm，亮度≥600cd/㎡", "rowIndex": 4, "colIndex": 2, "rowSpan": 1, "colSpan": 1, "hasNestedTable": false, "isHeader": false}, {"text": "否", "rowIndex": 4, "colIndex": 3, "rowSpan": 1, "colSpan": 1, "hasNestedTable": false, "isHeader": false}], [{"text": "5", "rowIndex": 5, "colIndex": 0, "rowSpan": 1, "colSpan": 1, "hasNestedTable": false, "isHeader": false}, {"text": "防火墙", "rowIndex": 5, "colIndex": 1, "rowSpan": 1, "colSpan": 1, "hasNestedTable": false, "isHeader": false}, {"text": "吞吐量≥10Gbps，并发连接数≥500万，支持IPS/AV", "rowIndex": 5, "colIndex": 2, "rowSpan": 1, "colSpan": 1, "hasNestedTable": false, "isHeader": false}, {"text": "是", "rowIndex": 5, "colIndex": 3, "rowSpan": 1, "colSpan": 1, "hasNestedTable": false, "isHeader": false}]]}, {"blockIndex": 106, "rowCount": 3, "colCount": 3, "caption": "三、开标一览表", "rows": [[{"text": "项目名称", "rowIndex": 0, "colIndex": 0, "rowSpan": 1, "colSpan": 1, "hasNestedTable": false, "isHeader": true}, {"text": "投标报价（元）", "rowIndex": 0, "colIndex": 1, "rowSpan": 1, "colSpan": 1, "hasNestedTable": false, "isHeader": true}, {"text": "交货期", "rowIndex": 0, "colIndex": 2, "rowSpan": 1, "colSpan": 1, "hasNestedTable": false, "isHeader": true}], [{"text": "某市智慧城市建设项目", "rowIndex": 1, "colIndex": 0, "rowSpan": 1, "colSpan": 1, "hasNestedTable": false, "isHeader": false}, {"text": "", "rowIndex": 1, "colIndex": 1, "rowSpan": 2, "colSpan": 1, "hasNestedTable": false, "isHeader": false}, {"text": "90日历天", "rowIndex": 1, "colIndex": 2, "rowSpan": 1, "colSpan": 1, "hasNestedTable": false, "isHeader": false}], [{"text": "投标人（盖章）：", "rowIndex": 2, "colIndex": 0, "rowSpan": 1, "colSpan": 2, "hasNestedTable": false, "isHeader": false}, {"text": "法定代表人（签字）：", "rowIndex": 2, "colIndex": 2, "rowSpan": 1, "colSpan": 1, "hasNestedTable": false, "isHeader": false}]]}], "tableClassifications": [{"blockIndex": 9, "type": "projectInfo", "confidence": 0.33, "matchedKeywords": ["项目名称"], "caption": "2.1 项目基本情况", "rowCount": 6, "colCount": 2}, {"blockIndex": 59, "type": "qualification", "confidence": 1.0, "matchedKeywords": ["审查因素", "资格审查", "审查标准"], "caption": "招标人将对投标人进行资格审查。资格审查不合格的投标人，其投标作无效投标处理。资格审查标准见下表：", "rowCount": 5, "colCount": 4}, {"blockIndex": 68, "type": "scoring", "confidence": 1.33, "matchedKeywords": ["评审因素", "评分标准", "分值", "评分项"], "caption": "评分标准如下表所示：", "rowCount": 10, "colCount": 5}, {"blockIndex": 97, "type": "technicalParam", "confidence": 1.0, "matchedKeywords": ["技术参数", "设备名称", "参数要求"], "caption": "主要设备技术参数要求如下：", "rowCount": 6, "colCount": 4}, {"blockIndex": 106, "type": "quotation", "confidence": 1.0, "matchedKeywords": ["投标报价", "报价", "开标一览"], "caption": "三、开标一览表", "rowCount": 3, "colCount": 3}], "requirements": [{"id": "PI-0000", "category": "projectInfo", "type": "projectCode", "text": "projectCode：SC-2026-001", "source": {"section": "", "paragraphIndex": 2, "tableIndex": null, "cell": null}, "keywords": [], "value": "SC-2026-001"}, {"id": "PI-0001", "category": "projectInfo", "type": "purchaser", "text": "purchaser：某市信息中心", "source": {"section": "", "paragraphIndex": 2, "tableIndex": null, "cell": null}, "keywords": [], "value": "某市信息中心"}, {"id": "PI-0002", "category": "projectInfo", "type": "agency", "text": "agency：某招标有限公司", "source": {"section": "", "paragraphIndex": 2, "tableIndex": null, "cell": null}, "keywords": [], "value": "某招标有限公司"}, {"id": "PI-0003", "category": "projectInfo", "type": "projectName", "text": "projectName：某市智慧城市建设项目", "source": {"section": "第一章 招标公告 > 二、项目概况与招标范围 > 2.1 项目基本情况", "paragraphIndex": null, "tableIndex": 9, "cell": "r0c0"}, "keywords": [], "value": "某市智慧城市建设项目"}, {"id": "PI-0004", "category": "projectInfo", "type": "budget", "text": "budget：人民币 500 万元（最高限价 475 万元）", "source": {"section": "第一章 招标公告 > 二、项目概况与招标范围 > 2.1 项目基本情况", "paragraphIndex": null, "tableIndex": 9, "cell": "r4c0"}, "keywords": [], "value": "人民币 500 万元（最高限价 475 万元）"}, {"id": "PI-0005", "category": "projectInfo", "type": "deliveryPeriod", "text": "deliveryPeriod：合同签订后 90 日历天内交付", "source": {"section": "第一章 招标公告 > 二、项目概况与招标范围 > 2.1 项目基本情况", "paragraphIndex": null, "tableIndex": 9, "cell": "r5c0"}, "keywords": [], "value": "合同签订后 90 日历天内交付"}, {"id": "DT-0000", "category": "projectInfo", "type": "deadline", "text": "投标文件递交截止时间（开标时间）：2026年7月15日09时30分。", "source": {"section": "第一章 招标公告 > 二、项目概况与招标范围 > 2.4 投标文件的递交", "paragraphIndex": 21, "tableIndex": null, "cell": null}, "keywords": ["时间", "截止"], "value": "2026年7月15日 09时30分"}, {"id": "DT-0001", "category": "projectInfo", "type": "deadline", "text": "投标人须在2026年7月15日09时30分前递交投标文件。逾期送达的投标文件，招标人不予受理。", "source": {"section": "第二章 投标人须知 > 四、投标文件的递交 > 4.2 投标截止时间", "paragraphIndex": 55, "tableIndex": null, "cell": null}, "keywords": ["时间", "截止"], "value": "2026年7月15日 09时30分"}, {"id": "MO-0000", "category": "projectInfo", "type": "最高限价", "text": "投标报价应包括完成本招标项目所需的全部费用。投标报价超过最高限价的，其投标将作为无效投标处理。本项目最高限价为475万元。", "source": {"section": "第二章 投标人须知 > 三、投标文件的编制 > 3.2 投标报价", "paragraphIndex": 46, "tableIndex": null, "cell": null}, "keywords": ["最高限价"], "value": "475万元"}, {"id": "MO-0001", "category": "commercial", "type": "投标保证金", "text": "投标人应提交投标保证金人民币10万元。未按招标文件要求提交投标保证金的，招标人将否决其投标。保证金须在投标截止时间前到账。", "source": {"section": "第二章 投标人须知 > 三、投标文件的编制 > 3.3 投标保证金", "paragraphIndex": 48, "tableIndex": null, "cell": null}, "keywords": ["投标保证金"], "value": "10万元"}, {"id": "IV-0000", "category": "invalidBid", "type": "invalidBid", "text": "逾期送达的或者未送达指定地点的投标文件，招标人不予受理。", "source": {"section": "第一章 招标公告 > 二、项目概况与招标范围 > 2.4 投标文件的递交", "paragraphIndex": 23, "tableIndex": null, "cell": null}, "keywords": ["不予受理", "逾期送达", "逾期"], "value": ""}, {"id": "IV-0001", "category": "invalidBid", "type": "invalidBid", "text": "投标人应具备承担本招标项目的资质条件、能力和信誉，具体资格要求见第一章2.2款。资格证明文件不满足要求的，其投标作无效投标处理。", "source": {"section": "第二章 投标人须知 > 一、总则 > 1.2 投标人资格要求", "paragraphIndex": 29, "tableIndex": null, "cell": null}, "keywords": ["无效投标", "作无效"], "value": ""}, {"id": "IV-0002", "category": "invalidBid", "type": "invalidBid", "text": "投标报价应包括完成本招标项目所需的全部费用。投标报价超过最高限价的，其投标将作为无效投标处理。本项目最高限价为475万元。", "source": {"section": "第二章 投标人须知 > 三、投标文件的编制 > 3.2 投标报价", "paragraphIndex": 46, "tableIndex": null, "cell": null}, "keywords": ["无效投标", "超过最高限价"], "value": ""}, {"id": "IV-0003", "category": "invalidBid", "type": "invalidBid", "text": "投标人应提交投标保证金人民币10万元。未按招标文件要求提交投标保证金的，招标人将否决其投标。保证金须在投标截止时间前到账。", "source": {"section": "第二章 投标人须知 > 三、投标文件的编制 > 3.3 投标保证金", "paragraphIndex": 48, "tableIndex": null, "cell": null}, "keywords": ["否决其投标"], "value": ""}, {"id": "IV-0004", "category": "invalidBid", "type": "invalidBid", "text": "投标人应将投标文件密封递交。投标文件未按要求密封的，招标人将不予受理。投标文件封面须加盖投标人公章并由法定代表人或其委托代理人签字。未加盖公章或未签字的投标文件视为无效投标。", "source": {"section": "第二章 投标人须知 > 四、投标文件的递交 > 4.1 投标文件的密封和标记", "paragraphIndex": 53, "tableIndex": null, "cell": null}, "keywords": ["无效投标", "视为无效", "不予受理", "未按要求", "未签字", "未加盖"], "value": ""}, {"id": "IV-0005", "category": "invalidBid", "type": "invalidBid", "text": "投标人须在2026年7月15日09时30分前递交投标文件。逾期送达的投标文件，招标人不予受理。", "source": {"section": "第二章 投标人须知 > 四、投标文件的递交 > 4.2 投标截止时间", "paragraphIndex": 55, "tableIndex": null, "cell": null}, "keywords": ["不予受理", "逾期送达", "逾期"], "value": ""}, {"id": "IV-0006", "category": "invalidBid", "type": "invalidBid", "text": "招标人将对投标人进行资格审查。资格审查不合格的投标人，其投标作无效投标处理。资格审查标准见下表：", "source": {"section": "第二章 投标人须知 > 五、开标与评标 > 5.1 资格审查", "paragraphIndex": 58, "tableIndex": null, "cell": null}, "keywords": ["无效投标", "作无效"], "value": ""}, {"id": "IV-0007", "category": "invalidBid", "type": "invalidBid", "text": "出现下列情形之一的，作无效投标处理：", "source": {"section": "第三章 评标办法 > 三、废标条款", "paragraphIndex": 71, "tableIndex": null, "cell": null}, "keywords": ["无效投标", "作无效"], "value": ""}, {"id": "IV-0008", "category": "invalidBid", "type": "invalidBid", "text": "（2）投标文件未加盖投标人公章或未经法定代表人或其委托代理人签字的；", "source": {"section": "第三章 评标办法 > 三、废标条款", "paragraphIndex": 73, "tableIndex": null, "cell": null}, "keywords": ["未加盖"], "value": ""}, {"id": "IV-0009", "category": "invalidBid", "type": "invalidBid", "text": "（3）投标报价超过最高限价的；", "source": {"section": "第三章 评标办法 > 三、废标条款", "paragraphIndex": 74, "tableIndex": null, "cell": null}, "keywords": ["超过最高限价"], "value": ""}, {"id": "IV-0010", "category": "invalidBid", "type": "invalidBid", "text": "（7）未按要求提供技术偏离表或商务偏离表的；", "source": {"section": "第三章 评标办法 > 三、废标条款", "paragraphIndex": 78, "tableIndex": null, "cell": null}, "keywords": ["未按要求"], "value": ""}, {"id": "IV-0011", "category": "invalidBid", "type": "invalidBid", "text": "（8）逾期送达投标文件的。", "source": {"section": "第三章 评标办法 > 三、废标条款", "paragraphIndex": 79, "tableIndex": null, "cell": null}, "keywords": ["逾期送达", "逾期"], "value": ""}, {"id": "IV-0012", "category": "invalidBid", "type": "invalidBid", "text": "因中标人原因导致逾期交付的，每逾期一日按合同总价的0.5‰支付违约金，逾期超过30日的，招标人有权解除合同并没收履约保证金。", "source": {"section": "第四章 合同主要条款 > 三、违约责任", "paragraphIndex": 86, "tableIndex": null, "cell": null}, "keywords": ["逾期"], "value": ""}, {"id": "IV-0013", "category": "invalidBid", "type": "invalidBid", "text": "注：标注为\"是\"的技术参数为实质性要求，投标人不满足的作无效投标处理。", "source": {"section": "第五章 技术需求 > 二、技术参数表", "paragraphIndex": 99, "tableIndex": null, "cell": null}, "keywords": ["无效投标", "作无效", "实质性要求"], "value": ""}, {"id": "IV-0014", "category": "invalidBid", "type": "invalidBid", "text": "投标文件须提供正本1份、副本5份，电子版（U盘）1份。投标文件须逐页加盖投标人公章。未逐页盖章的，视为无效投标。", "source": {"section": "第六章 投标文件格式 > 四、投标文件编制要求", "paragraphIndex": 108, "tableIndex": null, "cell": null}, "keywords": ["无效投标", "视为无效"], "value": ""}, {"id": "QL-0000", "category": "qualification", "type": "qualification_general", "text": "2.2 投标人资格要求", "source": {"section": "第一章 招标公告 > 二、项目概况与招标范围 > 2.2 投标人资格要求", "paragraphIndex": 11, "tableIndex": null, "cell": null}, "keywords": ["资格"], "value": ""}, {"id": "QL-0001", "category": "qualification", "type": "qualification_license", "text": "（1）投标人须是在中华人民共和国境内依法注册的独立法人，具有有效营业执照；", "source": {"section": "第一章 招标公告 > 二、项目概况与招标范围 > 2.2 投标人资格要求", "paragraphIndex": 12, "tableIndex": null, "cell": null}, "keywords": ["营业执照"], "value": ""}, {"id": "QL-0002", "category": "qualification", "type": "qualification_cert", "text": "（2）投标人须具备信息安全服务资质三级及以上；", "source": {"section": "第一章 招标公告 > 二、项目概况与招标范围 > 2.2 投标人资格要求", "paragraphIndex": 13, "tableIndex": null, "cell": null}, "keywords": ["资质"], "value": ""}, {"id": "QL-0003", "category": "qualification", "type": "qualification_cert", "text": "（3）投标人须具备建筑智能化工程施工专业承包二级及以上资质；", "source": {"section": "第一章 招标公告 > 二、项目概况与招标范围 > 2.2 投标人资格要求", "paragraphIndex": 14, "tableIndex": null, "cell": null}, "keywords": ["资质"], "value": ""}, {"id": "QL-0004", "category": "qualification", "type": "qualification_performance", "text": "（4）投标人近三年（2023年1月1日至今）须至少完成1个合同金额不低于200万元的类似项目业绩；", "source": {"section": "第一章 招标公告 > 二、项目概况与招标范围 > 2.2 投标人资格要求", "paragraphIndex": 15, "tableIndex": null, "cell": null}, "keywords": ["业绩"], "value": ""}, {"id": "QL-0005", "category": "qualification", "type": "qualification_personnel", "text": "（5）项目负责人须具备信息系统集成项目管理工程师资格证书，且无在建项目；", "source": {"section": "第一章 招标公告 > 二、项目概况与招标范围 > 2.2 投标人资格要求", "paragraphIndex": 16, "tableIndex": null, "cell": null}, "keywords": ["项目负责人", "资格"], "value": ""}, {"id": "QL-0006", "category": "qualification", "type": "qualification_consortium", "text": "（6）本项目不接受联合体投标。", "source": {"section": "第一章 招标公告 > 二、项目概况与招标范围 > 2.2 投标人资格要求", "paragraphIndex": 17, "tableIndex": null, "cell": null}, "keywords": ["联合体"], "value": ""}, {"id": "QL-0007", "category": "qualification", "type": "qualification_general", "text": "1.2 投标人资格要求", "source": {"section": "第二章 投标人须知 > 一、总则 > 1.2 投标人资格要求", "paragraphIndex": 28, "tableIndex": null, "cell": null}, "keywords": ["资格"], "value": ""}, {"id": "QL-0008", "category": "qualification", "type": "qualification_cert", "text": "投标人应具备承担本招标项目的资质条件、能力和信誉，具体资格要求见第一章2.2款。资格证明文件不满足要求的，其投标作无效投标处理。", "source": {"section": "第二章 投标人须知 > 一、总则 > 1.2 投标人资格要求", "paragraphIndex": 29, "tableIndex": null, "cell": null}, "keywords": ["资质", "资格"], "value": ""}, {"id": "QL-0009", "category": "qualification", "type": "qualification_cert", "text": "（4）资格证明文件（营业执照、资质证书、业绩证明、人员证书等）；", "source": {"section": "第二章 投标人须知 > 三、投标文件的编制 > 3.1 投标文件的组成", "paragraphIndex": 39, "tableIndex": null, "cell": null}, "keywords": ["资质", "营业执照", "业绩", "人员", "资格"], "value": ""}, {"id": "QL-0010", "category": "qualification", "type": "qualification_general", "text": "5.1 资格审查", "source": {"section": "第二章 投标人须知 > 五、开标与评标 > 5.1 资格审查", "paragraphIndex": 57, "tableIndex": null, "cell": null}, "keywords": ["资格"], "value": ""}, {"id": "QL-0011", "category": "qualification", "type": "qualification_general", "text": "招标人将对投标人进行资格审查。资格审查不合格的投标人，其投标作无效投标处理。资格审查标准见下表：", "source": {"section": "第二章 投标人须知 > 五、开标与评标 > 5.1 资格审查", "paragraphIndex": 58, "tableIndex": null, "cell": null}, "keywords": ["资格"], "value": ""}, {"id": "QL-0012", "category": "qualification", "type": "qualification_general", "text": "本项目采用综合评分法。评标委员会按照本章规定的评分标准对通过资格审查的投标文件进行评分，得分最高的投标人为中标候选人。", "source": {"section": "第三章 评标办法 > 一、评标方法", "paragraphIndex": 65, "tableIndex": null, "cell": null}, "keywords": ["资格"], "value": ""}, {"id": "QL-0013", "category": "qualification", "type": "qualification_general", "text": "（6）资格证明文件不满足招标文件要求的；", "source": {"section": "第三章 评标办法 > 三、废标条款", "paragraphIndex": 77, "tableIndex": null, "cell": null}, "keywords": ["资格"], "value": ""}, {"id": "CM-0000", "category": "commercial", "type": "commercial_deposit", "text": "（3）投标保证金交纳凭证；", "source": {"section": "第二章 投标人须知 > 三、投标文件的编制 > 3.1 投标文件的组成", "paragraphIndex": 38, "tableIndex": null, "cell": null}, "keywords": ["保证金"], "value": ""}, {"id": "CM-0001", "category": "commercial", "type": "commercial_price", "text": "（7）报价文件（开标一览表、报价明细表）；", "source": {"section": "第二章 投标人须知 > 三、投标文件的编制 > 3.1 投标文件的组成", "paragraphIndex": 42, "tableIndex": null, "cell": null}, "keywords": ["报价"], "value": ""}, {"id": "CM-0002", "category": "commercial", "type": "commercial_price", "text": "3.2 投标报价", "source": {"section": "第二章 投标人须知 > 三、投标文件的编制 > 3.2 投标报价", "paragraphIndex": 45, "tableIndex": null, "cell": null}, "keywords": ["报价"], "value": ""}, {"id": "CM-0003", "category": "commercial", "type": "commercial_price", "text": "投标报价应包括完成本招标项目所需的全部费用。投标报价超过最高限价的，其投标将作为无效投标处理。本项目最高限价为475万元。", "source": {"section": "第二章 投标人须知 > 三、投标文件的编制 > 3.2 投标报价", "paragraphIndex": 46, "tableIndex": null, "cell": null}, "keywords": ["报价"], "value": ""}, {"id": "CM-0004", "category": "commercial", "type": "commercial_deposit", "text": "3.3 投标保证金", "source": {"section": "第二章 投标人须知 > 三、投标文件的编制 > 3.3 投标保证金", "paragraphIndex": 47, "tableIndex": null, "cell": null}, "keywords": ["保证金"], "value": ""}, {"id": "CM-0005", "category": "commercial", "type": "commercial_deposit", "text": "投标人应提交投标保证金人民币10万元。未按招标文件要求提交投标保证金的，招标人将否决其投标。保证金须在投标截止时间前到账。", "source": {"section": "第二章 投标人须知 > 三、投标文件的编制 > 3.3 投标保证金", "paragraphIndex": 48, "tableIndex": null, "cell": null}, "keywords": ["保证金"], "value": ""}, {"id": "CM-0006", "category": "commercial", "type": "commercial_price", "text": "（3）投标报价超过最高限价的；", "source": {"section": "第三章 评标办法 > 三、废标条款", "paragraphIndex": 74, "tableIndex": null, "cell": null}, "keywords": ["报价"], "value": ""}, {"id": "CM-0007", "category": "commercial", "type": "commercial_deposit", "text": "（4）未按招标文件要求提交投标保证金的；", "source": {"section": "第三章 评标办法 > 三、废标条款", "paragraphIndex": 75, "tableIndex": null, "cell": null}, "keywords": ["保证金"], "value": ""}, {"id": "CM-0008", "category": "commercial", "type": "commercial_payment", "text": "一、付款方式", "source": {"section": "第四章 合同主要条款 > 一、付款方式", "paragraphIndex": 81, "tableIndex": null, "cell": null}, "keywords": ["付款方式"], "value": ""}, {"id": "CM-0009", "category": "commercial", "type": "commercial_deposit", "text": "合同签订后支付合同总价的30%预付款；货到验收合格后支付60%；剩余10%作为质量保证金，质保期满后无息退还。", "source": {"section": "第四章 合同主要条款 > 一、付款方式", "paragraphIndex": 82, "tableIndex": null, "cell": null}, "keywords": ["保证金", "支付", "质保"], "value": ""}, {"id": "CM-0010", "category": "commercial", "type": "commercial_deposit", "text": "二、履约保证金", "source": {"section": "第四章 合同主要条款 > 二、履约保证金", "paragraphIndex": 83, "tableIndex": null, "cell": null}, "keywords": ["保证金", "履约保证金"], "value": ""}, {"id": "CM-0011", "category": "commercial", "type": "commercial_deposit", "text": "中标人应在签订合同前向招标人提交合同总价5%的履约保证金。", "source": {"section": "第四章 合同主要条款 > 二、履约保证金", "paragraphIndex": 84, "tableIndex": null, "cell": null}, "keywords": ["保证金", "履约保证金"], "value": ""}, {"id": "CM-0012", "category": "commercial", "type": "commercial_breach", "text": "三、违约责任", "source": {"section": "第四章 合同主要条款 > 三、违约责任", "paragraphIndex": 85, "tableIndex": null, "cell": null}, "keywords": ["违约", "违约责任"], "value": ""}, {"id": "CM-0013", "category": "commercial", "type": "commercial_deposit", "text": "因中标人原因导致逾期交付的，每逾期一日按合同总价的0.5‰支付违约金，逾期超过30日的，招标人有权解除合同并没收履约保证金。", "source": {"section": "第四章 合同主要条款 > 三、违约责任", "paragraphIndex": 86, "tableIndex": null, "cell": null}, "keywords": ["保证金", "履约保证金", "支付", "违约"], "value": ""}, {"id": "TC-0000", "category": "technical", "type": "tech_security", "text": "（2）投标人须具备信息安全服务资质三级及以上；", "source": {"section": "第一章 招标公告 > 二、项目概况与招标范围 > 2.2 投标人资格要求", "paragraphIndex": 13, "tableIndex": null, "cell": null}, "keywords": ["安全"], "value": ""}, {"id": "TC-0001", "category": "technical", "type": "tech_acceptance", "text": "合同签订后支付合同总价的30%预付款；货到验收合格后支付60%；剩余10%作为质量保证金，质保期满后无息退还。", "source": {"section": "第四章 合同主要条款 > 一、付款方式", "paragraphIndex": 82, "tableIndex": null, "cell": null}, "keywords": ["验收"], "value": ""}, {"id": "TC-0002", "category": "technical", "type": "tech_function", "text": "一、功能要求", "source": {"section": "第五章 技术需求 > 一、功能要求", "paragraphIndex": 88, "tableIndex": null, "cell": null}, "keywords": ["功能要求"], "value": ""}, {"id": "TC-0003", "category": "technical", "type": "tech_function", "text": "系统应满足以下功能要求：", "source": {"section": "第五章 技术需求 > 一、功能要求", "paragraphIndex": 89, "tableIndex": null, "cell": null}, "keywords": ["功能要求"], "value": ""}, {"id": "TC-0004", "category": "technical", "type": "tech_integration", "text": "实现与不少于10个市级部门业务系统的数据对接；", "source": {"section": "第五章 技术需求 > 一、功能要求", "paragraphIndex": 91, "tableIndex": null, "cell": null}, "keywords": ["对接"], "value": ""}, {"id": "TC-0005", "category": "technical", "type": "tech_param", "text": "二、技术参数表", "source": {"section": "第五章 技术需求 > 二、技术参数表", "paragraphIndex": 95, "tableIndex": null, "cell": null}, "keywords": ["技术参数"], "value": ""}, {"id": "TC-0006", "category": "technical", "type": "tech_param", "text": "主要设备技术参数要求如下：", "source": {"section": "第五章 技术需求 > 二、技术参数表", "paragraphIndex": 96, "tableIndex": null, "cell": null}, "keywords": ["技术参数"], "value": ""}, {"id": "TC-0007", "category": "technical", "type": "tech_param", "text": "注：标注为\"是\"的技术参数为实质性要求，投标人不满足的作无效投标处理。", "source": {"section": "第五章 技术需求 > 二、技术参数表", "paragraphIndex": 99, "tableIndex": null, "cell": null}, "keywords": ["技术参数"], "value": ""}, {"id": "SB-0000", "category": "submission", "type": "submission_qualification_doc", "text": "投标人应具备承担本招标项目的资质条件、能力和信誉，具体资格要求见第一章2.2款。资格证明文件不满足要求的，其投标作无效投标处理。", "source": {"section": "第二章 投标人须知 > 一、总则 > 1.2 投标人资格要求", "paragraphIndex": 29, "tableIndex": null, "cell": null}, "keywords": ["资格证明"], "value": ""}, {"id": "SB-0001", "category": "submission", "type": "submission_letter", "text": "（1）投标函及投标函附录；", "source": {"section": "第二章 投标人须知 > 三、投标文件的编制 > 3.1 投标文件的组成", "paragraphIndex": 36, "tableIndex": null, "cell": null}, "keywords": ["投标函"], "value": ""}, {"id": "SB-0002", "category": "submission", "type": "submission_authorization", "text": "（2）法定代表人身份证明或授权委托书；", "source": {"section": "第二章 投标人须知 > 三、投标文件的编制 > 3.1 投标文件的组成", "paragraphIndex": 37, "tableIndex": null, "cell": null}, "keywords": ["授权委托书"], "value": ""}, {"id": "SB-0003", "category": "submission", "type": "submission_qualification_doc", "text": "（4）资格证明文件（营业执照、资质证书、业绩证明、人员证书等）；", "source": {"section": "第二章 投标人须知 > 三、投标文件的编制 > 3.1 投标文件的组成", "paragraphIndex": 39, "tableIndex": null, "cell": null}, "keywords": ["资格证明"], "value": ""}, {"id": "SB-0004", "category": "submission", "type": "submission_deviation", "text": "（5）商务文件（商务偏离表）；", "source": {"section": "第二章 投标人须知 > 三、投标文件的编制 > 3.1 投标文件的组成", "paragraphIndex": 40, "tableIndex": null, "cell": null}, "keywords": ["偏离表"], "value": ""}, {"id": "SB-0005", "category": "submission", "type": "submission_deviation", "text": "（6）技术文件（技术方案、技术偏离表）；", "source": {"section": "第二章 投标人须知 > 三、投标文件的编制 > 3.1 投标文件的组成", "paragraphIndex": 41, "tableIndex": null, "cell": null}, "keywords": ["偏离表"], "value": ""}, {"id": "SB-0006", "category": "submission", "type": "submission_opening", "text": "（7）报价文件（开标一览表、报价明细表）；", "source": {"section": "第二章 投标人须知 > 三、投标文件的编制 > 3.1 投标文件的组成", "paragraphIndex": 42, "tableIndex": null, "cell": null}, "keywords": ["开标一览表"], "value": ""}, {"id": "SB-0007", "category": "submission", "type": "submission_sme", "text": "（8）中小企业声明函（如适用）；", "source": {"section": "第二章 投标人须知 > 三、投标文件的编制 > 3.1 投标文件的组成", "paragraphIndex": 43, "tableIndex": null, "cell": null}, "keywords": ["中小企业声明函"], "value": ""}, {"id": "SB-0008", "category": "submission", "type": "submission_seal", "text": "4.1 投标文件的密封和标记", "source": {"section": "第二章 投标人须知 > 四、投标文件的递交 > 4.1 投标文件的密封和标记", "paragraphIndex": 52, "tableIndex": null, "cell": null}, "keywords": ["密封"], "value": ""}, {"id": "SB-0009", "category": "submission", "type": "submission_seal", "text": "投标人应将投标文件密封递交。投标文件未按要求密封的，招标人将不予受理。投标文件封面须加盖投标人公章并由法定代表人或其委托代理人签字。未加盖公章或未签字的投标文件视为无效投标。", "source": {"section": "第二章 投标人须知 > 四、投标文件的递交 > 4.1 投标文件的密封和标记", "paragraphIndex": 53, "tableIndex": null, "cell": null}, "keywords": ["加盖公章", "密封", "签字"], "value": ""}, {"id": "SB-0010", "category": "submission", "type": "submission_seal", "text": "（1）投标文件未按招标文件要求密封的；", "source": {"section": "第三章 评标办法 > 三、废标条款", "paragraphIndex": 72, "tableIndex": null, "cell": null}, "keywords": ["密封"], "value": ""}, {"id": "SB-0011", "category": "submission", "type": "submission_sign", "text": "（2）投标文件未加盖投标人公章或未经法定代表人或其委托代理人签字的；", "source": {"section": "第三章 评标办法 > 三、废标条款", "paragraphIndex": 73, "tableIndex": null, "cell": null}, "keywords": ["签字"], "value": ""}, {"id": "SB-0012", "category": "submission", "type": "submission_qualification_doc", "text": "（6）资格证明文件不满足招标文件要求的；", "source": {"section": "第三章 评标办法 > 三、废标条款", "paragraphIndex": 77, "tableIndex": null, "cell": null}, "keywords": ["资格证明"], "value": ""}, {"id": "SB-0013", "category": "submission", "type": "submission_deviation", "text": "（7）未按要求提供技术偏离表或商务偏离表的；", "source": {"section": "第三章 评标办法 > 三、废标条款", "paragraphIndex": 78, "tableIndex": null, "cell": null}, "keywords": ["偏离表"], "value": ""}, {"id": "SB-0014", "category": "submission", "type": "submission_letter", "text": "一、投标函格式", "source": {"section": "第六章 投标文件格式 > 一、投标函格式", "paragraphIndex": 101, "tableIndex": null, "cell": null}, "keywords": ["投标函"], "value": ""}, {"id": "SB-0015", "category": "submission", "type": "submission_seal", "text": "（投标函格式略，投标人须按本格式编制投标函，加盖公章并由法定代表人签字。）", "source": {"section": "第六章 投标文件格式 > 一、投标函格式", "paragraphIndex": 102, "tableIndex": null, "cell": null}, "keywords": ["加盖公章", "签字", "投标函"], "value": ""}, {"id": "SB-0016", "category": "submission", "type": "submission_authorization", "text": "二、授权委托书格式", "source": {"section": "第六章 投标文件格式 > 二、授权委托书格式", "paragraphIndex": 103, "tableIndex": null, "cell": null}, "keywords": ["授权委托书"], "value": ""}, {"id": "SB-0017", "category": "submission", "type": "submission_seal", "text": "（授权委托书格式略，须加盖公章。）", "source": {"section": "第六章 投标文件格式 > 二、授权委托书格式", "paragraphIndex": 104, "tableIndex": null, "cell": null}, "keywords": ["加盖公章", "授权委托书"], "value": ""}, {"id": "SB-0018", "category": "submission", "type": "submission_opening", "text": "三、开标一览表", "source": {"section": "第六章 投标文件格式 > 三、开标一览表", "paragraphIndex": 105, "tableIndex": null, "cell": null}, "keywords": ["开标一览表"], "value": ""}, {"id": "SB-0019", "category": "submission", "type": "submission_original", "text": "投标文件须提供正本1份、副本5份，电子版（U盘）1份。投标文件须逐页加盖投标人公章。未逐页盖章的，视为无效投标。", "source": {"section": "第六章 投标文件格式 > 四、投标文件编制要求", "paragraphIndex": 108, "tableIndex": null, "cell": null}, "keywords": ["正本", "副本", "电子版", "U盘", "逐页盖章"], "value": ""}, {"id": "SC-0000", "category": "scoring", "type": "scoringItem", "text": "[价格分] 投标报价：以有效投标人的最低评标价为基准价，投标报价得分=（基准价/投标报价）×30（30分，客观分）", "source": {"section": "第三章 评标办法 > 二、评分标准", "paragraphIndex": null, "tableIndex": 68, "cell": "r1c3"}, "keywords": ["价格分", "客观分"], "value": "30"}, {"id": "SC-0001", "category": "scoring", "type": "scoringItem", "text": "[技术分] 技术方案：方案科学合理、针对性强，优18-25分，良12-17分，一般6-11分（25分，主观分）", "source": {"section": "第三章 评标办法 > 二、评分标准", "paragraphIndex": null, "tableIndex": 68, "cell": "r2c3"}, "keywords": ["技术分", "主观分"], "value": "25"}, {"id": "SC-0002", "category": "scoring", "type": "scoringItem", "text": "项目实施进度：进度安排合理、保障措施可行，优7-10分，良4-6分，一般1-3分（10分，主观分）", "source": {"section": "第三章 评标办法 > 二、评分标准", "paragraphIndex": null, "tableIndex": 68, "cell": "r3c3"}, "keywords": ["主观分"], "value": "10"}, {"id": "SC-0003", "category": "scoring", "type": "scoringItem", "text": "售后服务方案：售后服务体系完善，响应时间承诺优于要求的酌情加分（8分，主观分）", "source": {"section": "第三章 评标办法 > 二、评分标准", "paragraphIndex": null, "tableIndex": 68, "cell": "r4c3"}, "keywords": ["主观分"], "value": "8"}, {"id": "SC-0004", "category": "scoring", "type": "scoringItem", "text": "技术参数响应：完全响应技术参数要求得7分，每负偏离一项扣1分（7分，客观分）", "source": {"section": "第三章 评标办法 > 二、评分标准", "paragraphIndex": null, "tableIndex": 68, "cell": "r5c3"}, "keywords": ["客观分"], "value": "7"}, {"id": "SC-0005", "category": "scoring", "type": "scoringItem", "text": "[商务分] 企业业绩：每提供一个200万元以上类似项目得2分，最高10分（10分，客观分）", "source": {"section": "第三章 评标办法 > 二、评分标准", "paragraphIndex": null, "tableIndex": 68, "cell": "r6c3"}, "keywords": ["商务分", "客观分"], "value": "10"}, {"id": "SC-0006", "category": "scoring", "type": "scoringItem", "text": "企业资质：具有信息安全服务资质二级及以上加5分；具有CMMI3级及以上加5分（10分，客观分）", "source": {"section": "第三章 评标办法 > 二、评分标准", "paragraphIndex": null, "tableIndex": 68, "cell": "r7c3"}, "keywords": ["客观分"], "value": "10"}], "checklist": [{"id": "CHK-001", "question": "是否要求投标保证金", "detected": true, "evidence": "（3）投标保证金交纳凭证；", "source": {"section": "第二章 投标人须知 > 三、投标文件的编制 > 3.1 投标文件的组成", "paragraphIndex": 38, "tableIndex": null, "cell": null}}, {"id": "CHK-002", "question": "是否接受联合体投标", "detected": false, "evidence": "（6）本项目不接受联合体投标。", "source": {"section": "第一章 招标公告 > 二、项目概况与招标范围 > 2.2 投标人资格要求", "paragraphIndex": 17, "tableIndex": null, "cell": null}}, {"id": "CHK-003", "question": "是否有最高限价", "detected": true, "evidence": "投标报价应包括完成本招标项目所需的全部费用。投标报价超过最高限价的，其投标将作为无效投标处理。本项目最高限价为475万元。", "source": {"section": "第二章 投标人须知 > 三、投标文件的编制 > 3.2 投标报价", "paragraphIndex": 46, "tableIndex": null, "cell": null}}, {"id": "CHK-004", "question": "是否要求逐页盖章", "detected": true, "evidence": "投标文件须提供正本1份、副本5份，电子版（U盘）1份。投标文件须逐页加盖投标人公章。未逐页盖章的，视为无效投标。", "source": {"section": "第六章 投标文件格式 > 四、投标文件编制要求", "paragraphIndex": 108, "tableIndex": null, "cell": null}}, {"id": "CHK-005", "question": "是否要求电子版文件", "detected": true, "evidence": "投标文件须提供正本1份、副本5份，电子版（U盘）1份。投标文件须逐页加盖投标人公章。未逐页盖章的，视为无效投标。", "source": {"section": "第六章 投标文件格式 > 四、投标文件编制要求", "paragraphIndex": 108, "tableIndex": null, "cell": null}}, {"id": "CHK-006", "question": "是否有业绩证明要求", "detected": true, "evidence": "（4）投标人近三年（2023年1月1日至今）须至少完成1个合同金额不低于200万元的类似项目业绩；", "source": {"section": "第一章 招标公告 > 二、项目概况与招标范围 > 2.2 投标人资格要求", "paragraphIndex": 15, "tableIndex": null, "cell": null}}, {"id": "CHK-007", "question": "是否有人员证书要求", "detected": true, "evidence": "（5）项目负责人须具备信息系统集成项目管理工程师资格证书，且无在建项目；", "source": {"section": "第一章 招标公告 > 二、项目概况与招标范围 > 2.2 投标人资格要求", "paragraphIndex": 16, "tableIndex": null, "cell": null}}, {"id": "CHK-008", "question": "是否要求现场踏勘", "detected": null, "evidence": "", "source": {}}, {"id": "CHK-009", "question": "是否要求履约保证金", "detected": true, "evidence": "二、履约保证金", "source": {"section": "第四章 合同主要条款 > 二、履约保证金", "paragraphIndex": 83, "tableIndex": null, "cell": null}}, {"id": "CHK-010", "question": "是否要求技术偏离表", "detected": true, "evidence": "（6）技术文件（技术方案、技术偏离表）；", "source": {"section": "第二章 投标人须知 > 三、投标文件的编制 > 3.1 投标文件的组成", "paragraphIndex": 41, "tableIndex": null, "cell": null}}, {"id": "CHK-011", "question": "是否要求商务偏离表", "detected": true, "evidence": "（5）商务文件（商务偏离表）；", "source": {"section": "第二章 投标人须知 > 三、投标文件的编制 > 3.1 投标文件的组成", "paragraphIndex": 40, "tableIndex": null, "cell": null}}, {"id": "CHK-012", "question": "投标报价方式", "detected": true, "evidence": "（7）报价文件（开标一览表、报价明细表）；", "source": {"section": "第二章 投标人须知 > 三、投标文件的编制 > 3.1 投标文件的组成", "paragraphIndex": 42, "tableIndex": null, "cell": null}}], "parseStats": {"styleCount": 164, "blockCount": 109, "sectionCount": 40, "tableCount": 5, "requirementCount": 88}};</script>
+<script>// ===== 招标文件结构化解析工作台 —— 前端 =====
+
+const state = { dom: null, currentPage: 'overview', currentClauseCat: 'all' };
+
+const CAT_NAMES = {
+  projectInfo: '项目信息', qualification: '资格要求', invalidBid: '废标条款',
+  scoring: '评分标准', technical: '技术要求', commercial: '商务要求', submission: '提交要求',
+};
+const FIELD_NAMES = {
+  projectName: '项目名称', projectCode: '项目编号', purchaser: '招标人', agency: '招标代理',
+  budget: '预算金额', maxPrice: '最高限价', deposit: '投标保证金', deliveryPeriod: '交货/服务期',
+};
+const TABLE_TYPE_NAMES = {
+  scoring: '评分标准表', qualification: '资格审查表', technicalParam: '技术参数表',
+  quotation: '报价表', projectInfo: '项目信息表', deviation: '偏离表', format: '格式表', unknown: '未识别',
+};
+
+// ===== 工具 =====
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function toast(msg, isErr) {
+  const t = $('#toast');
+  t.textContent = msg;
+  t.className = 'toast show' + (isErr ? ' error' : '');
+  setTimeout(() => t.className = 'toast', 2600);
+}
+function getBlockIndexFromSource(src) {
+  if (!src) return null;
+  if (src.paragraphIndex != null) return src.paragraphIndex;
+  if (src.tableIndex != null) return src.tableIndex;
+  return null;
+}
+
+// ===== 数据加载 =====
+async function loadSample() {
+  $('#content').innerHTML = '<div class="loading"><div class="spinner"></div><p style="margin-top:12px">正在解析样例招标文件…</p></div>';
+  try {
+    const res = await fetch('/api/sample');
+    if (!res.ok) throw new Error((await res.json()).detail || '解析失败');
+    state.dom = await res.json();
+    $('#fileName').textContent = '📄 ' + state.dom.documentInfo.fileName;
+    render();
+    toast('解析完成');
+  } catch (e) { toast(e.message, true); renderEmpty(); }
+}
+
+async function handleUpload(file) {
+  if (!file.name.toLowerCase().endsWith('.docx')) { toast('仅支持 .docx 文件', true); return; }
+  $('#content').innerHTML = '<div class="loading"><div class="spinner"></div><p style="margin-top:12px">正在上传并解析…</p></div>';
+  const fd = new FormData();
+  fd.append('file', file);
+  try {
+    const res = await fetch('/api/parse', { method: 'POST', body: fd });
+    if (!res.ok) throw new Error((await res.json()).detail || '解析失败');
+    state.dom = await res.json();
+    $('#fileName').textContent = '📄 ' + state.dom.documentInfo.fileName;
+    render();
+    toast('解析完成');
+  } catch (e) { toast(e.message, true); renderEmpty(); }
+}
+
+// ===== 渲染入口 =====
+function render() {
+  if (!state.dom) { renderEmpty(); return; }
+  const map = {
+    overview: renderOverview, sections: renderSections, clauses: renderClauses,
+    tables: renderTables, checklist: renderChecklist,
+  };
+  map[state.currentPage]();
+  $('#navFooter').innerHTML = `${state.dom.parseStats.blockCount} 个块 · ${state.dom.parseStats.sectionCount} 个章节<br>${state.dom.parseStats.tableCount} 个表格 · ${state.dom.parseStats.requirementCount} 条条款`;
+}
+
+function renderEmpty() {
+  $('#content').innerHTML = `
+    <div class="empty">
+      <div class="icon">📄</div>
+      <h2>招标文件结构化解析工作台</h2>
+      <p>点击右上角 <b>加载样例文件</b> 体验，或 <b>上传 docx</b> 解析你自己的招标文件。</p>
+      <p style="margin-top:18px;color:#94a3b8;font-size:12px">第一阶段：基于 docx 本身的结构化解析引擎（不依赖大模型）</p>
+    </div>`;
+}
+
+// ===== 页面一：概览 =====
+function renderOverview() {
+  const d = state.dom.documentInfo;
+  const ps = state.dom.partsSummary;
+  const pi = state.dom.projectInfo;
+  const stats = [
+    ['段落数', d.paragraphCount], ['表格数', d.tableCount], ['图片数', d.imageCount],
+    ['章节数', state.dom.parseStats.sectionCount], ['条款数', state.dom.parseStats.requirementCount], ['样式数', state.dom.parseStats.styleCount],
+  ];
+  const flags = [
+    ['含页眉', d.hasHeader], ['含页脚', d.hasFooter], ['含批注', d.hasComments], ['含修订痕迹', d.hasTrackedChanges],
+  ];
+  const html = `
+    <div class="page-title">文件解析概览</div>
+    <div class="page-desc">文档结构总览 · 内部零件清单 · 项目关键信息</div>
+    <div class="card">
+      <div class="card-title">📋 文档信息</div>
+      <div class="kv-grid">
+        <div class="kv"><span class="k">文件名</span><span class="v">${esc(d.fileName)}</span></div>
+        <div class="kv"><span class="k">标题</span><span class="v">${esc(d.title)}</span></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title">📊 结构统计</div>
+      <div class="stat-grid">
+        ${stats.map(([n,v]) => `<div class="stat"><div class="num">${v}</div><div class="label">${n}</div></div>`).join('')}
+      </div>
+      <div style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap">
+        ${flags.map(([n,v]) => `<span class="tag" style="background:${v?'#d1fae5':'#f1f5f9'};color:${v?'#065f46':'#94a3b8'}">${v?'✓':'✗'} ${n}</span>`).join('')}
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title">📦 docx 内部零件（Parts）</div>
+      <div class="kv-grid">
+        <div class="kv"><span class="k">正文</span><span class="v">${ps.document||'—'}</span></div>
+        <div class="kv"><span class="k">样式</span><span class="v">${ps.styles||'—'}</span></div>
+        <div class="kv"><span class="k">编号</span><span class="v">${ps.numbering||'—'}</span></div>
+        <div class="kv"><span class="k">页眉</span><span class="v">${ps.headers.length||'—'}</span></div>
+        <div class="kv"><span class="k">页脚</span><span class="v">${ps.footers.length||'—'}</span></div>
+        <div class="kv"><span class="k">批注</span><span class="v">${ps.comments||'无'}</span></div>
+        <div class="kv"><span class="k">媒体文件</span><span class="v">${ps.media.length||'无'}</span></div>
+        <div class="kv"><span class="k">关系数</span><span class="v">${ps.relationCount}</span></div>
+      </div>
+      ${d.headerTexts.length ? `<div style="margin-top:10px;padding:8px 12px;background:#f8fafc;border-radius:6px;font-size:12px;color:#64748b">页眉：${esc(d.headerTexts[0])}</div>`:''}
+    </div>
+    <div class="card">
+      <div class="card-title">🔑 项目关键信息</div>
+      <div class="kv-grid">
+        ${Object.entries(FIELD_NAMES).map(([k,n]) => pi[k] ? `<div class="kv"><span class="k">${n}</span><span class="v">${esc(pi[k])}</span></div>`:'').join('')||'<div style="color:#94a3b8">未识别到结构化项目信息</div>'}
+      </div>
+    </div>`;
+  $('#content').innerHTML = html;
+}
+
+// ===== 页面二：章节结构树 =====
+function renderSections(highlightIndex) {
+  const treeHtml = state.dom.sections.map(n => renderTreeNode(n)).join('');
+  const docHtml = state.dom.blocks.map(b => renderBlock(b)).join('');
+  $('#content').innerHTML = `
+    <div class="page-title">章节结构树</div>
+    <div class="page-desc">左侧为自动还原的章节目录，右侧为原文流。点击章节可定位原文，标题以蓝色标识。</div>
+    <div class="sec-layout">
+      <div class="sec-tree"><div class="card-title" style="margin-bottom:10px">📑 目录</div><div class="tree-card">${treeHtml}</div></div>
+      <div class="sec-doc"><div class="card-title" style="margin-bottom:10px">📜 原文（${state.dom.blocks.length} 个块）</div><div class="card" style="padding:12px">${docHtml}</div></div>
+    </div>`;
+  // 绑定树点击
+  document.querySelectorAll('.tree-node').forEach(el => {
+    el.onclick = () => goToBlock(parseInt(el.dataset.idx));
+  });
+  if (highlightIndex != null) {
+    setTimeout(() => goToBlock(highlightIndex), 50);
+  }
+}
+
+function renderTreeNode(n) {
+  const indent = (n.level - 1) * 16;
+  return `<div class="tree-node" data-idx="${n.blockIndex}" style="padding-left:${12+indent}px">
+            <span class="bnum">${esc(n.number)}</span>${n.number?' ':''}${esc(n.title)}
+          </div>` + (n.children||[]).map(c => renderTreeNode(c)).join('');
+}
+
+function renderBlock(b) {
+  if (b.type === 'table') {
+    const cls = state.dom.tableClassifications.find(t => t.blockIndex === b.index);
+    const tn = cls ? TABLE_TYPE_NAMES[cls.type] : '表格';
+    return `<div class="block-item table-block" data-block="${b.index}" id="blk-${b.index}">
+      <span class="bidx">#${b.index}</span>▦ 表格 ${b.rowCount}×${b.colCount}${cls&&cls.type!=='unknown'?`（${tn}）`:''} —— 见「表格解析结果」页
+    </div>`;
+  }
+  const heading = b.isHeading;
+  const text = b.text || '(空段落)';
+  // 手动编号的标题 text 已含编号，不重复显示；自动编号才前置显示 number
+  const showNum = heading && b.number && !text.startsWith(b.number);
+  return `<div class="block-item ${heading?'heading':''}" data-block="${b.index}" id="blk-${b.index}">
+    <span class="bidx">#${b.index}</span>${showNum?`<span class="bnum">${esc(b.number)} </span>`:''}${esc(text)}
+  </div>`;
+}
+
+function goToBlock(idx) {
+  if (state.currentPage !== 'sections') {
+    state.currentPage = 'sections';
+    updateNav();
+    renderSections(idx);
+    return;
+  }
+  const el = document.getElementById('blk-' + idx);
+  if (el) {
+    document.querySelectorAll('.block-item.highlight').forEach(e => e.classList.remove('highlight'));
+    el.classList.add('highlight');
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+}
+
+// ===== 页面三：关键条款 =====
+function renderClauses() {
+  const reqs = state.dom.requirements;
+  const cats = ['all', ...Object.keys(CAT_NAMES)];
+  const counts = { all: reqs.length };
+  Object.keys(CAT_NAMES).forEach(c => counts[c] = reqs.filter(r => r.category === c).length);
+  const activeCat = state.currentClauseCat;
+  const list = activeCat === 'all' ? reqs : reqs.filter(r => r.category === activeCat);
+
+  $('#content').innerHTML = `
+    <div class="page-title">关键条款提取</div>
+    <div class="page-desc">基于规则与关键词识别的招标条款，每条均可定位回原文。共 ${reqs.length} 条。</div>
+    <div class="tabs">
+      ${cats.map(c => `<div class="tab ${c===activeCat?'active':''}" data-cat="${c}">${c==='all'?'全部':CAT_NAMES[c]}<span class="count">${counts[c]}</span></div>`).join('')}
+    </div>
+    <div id="clauseList">${list.map(renderClause).join('') || '<div class="empty">该分类暂无条款</div>'}</div>`;
+
+  document.querySelectorAll('.tab').forEach(el => {
+    el.onclick = () => { state.currentClauseCat = el.dataset.cat; renderClauses(); };
+  });
+  document.querySelectorAll('.locate-btn').forEach(el => {
+    el.onclick = () => {
+      const idx = parseInt(el.dataset.idx);
+      if (!isNaN(idx)) goToBlock(idx);
+    };
+  });
+}
+
+function renderClause(r) {
+  const catName = CAT_NAMES[r.category] || r.category;
+  const idx = getBlockIndexFromSource(r.source);
+  return `<div class="clause">
+    <div class="body">
+      <div class="text">${esc(r.text)}</div>
+      <div class="meta">
+        <span class="tag cat-${r.category}">${catName}</span>
+        ${r.value ? `<span class="value-badge">${esc(r.value)}</span>`:''}
+        ${(r.keywords||[]).slice(0,4).map(k => `<span class="tag kw">${esc(k)}</span>`).join('')}
+        <span>📍 ${esc(r.source?.section||'')}</span>
+        ${idx!=null ? `<button class="locate-btn" data-idx="${idx}">定位原文 #${idx}</button>`:''}
+      </div>
+    </div>
+  </div>`;
+}
+
+// ===== 页面四：表格解析 =====
+function renderTables() {
+  const tbls = state.dom.tables;
+  const classifs = state.dom.tableClassifications;
+  $('#content').innerHTML = `
+    <div class="page-title">表格解析结果</div>
+    <div class="page-desc">所有表格已还原为结构化网格（含合并单元格），并自动推断业务类型。共 ${tbls.length} 个表格。</div>
+    ${tbls.map(t => {
+      const cls = classifs.find(c => c.blockIndex === t.blockIndex) || {};
+      const tName = TABLE_TYPE_NAMES[cls.type] || '未识别';
+      return `<div class="tbl-item">
+        <div class="tbl-head">
+          <div><span class="tbl-caption">${esc(t.caption||'(无标题)')}</span><span class="type-badge" style="background:#eff6ff;color:#1e40af">${tName}</span></div>
+          <div class="tbl-meta">块 #${t.blockIndex} · ${t.rowCount}行 × ${t.colCount}列 ${(cls.matchedKeywords||[]).length?`· 命中: ${cls.matchedKeywords.join('、')}`:''}</div>
+        </div>
+        ${renderTableGrid(t)}
+      </div>`;
+    }).join('')}`;
+}
+
+function renderTableGrid(t) {
+  let html = '<table class="grid">';
+  t.rows.forEach(row => {
+    html += '<tr>';
+    row.forEach(cell => {
+      const tag = cell.isHeader ? 'th' : 'td';
+      const cls = cell.isHeader ? ' class="header-cell"' : '';
+      const span = (cell.rowSpan>1?` rowspan="${cell.rowSpan}"`:'') + (cell.colSpan>1?` colspan="${cell.colSpan}"`:'');
+      html += `<${tag}${cls}${span}>${esc(cell.text||' ')}${cell.hasNestedTable?'<br><small style="color:#94a3b8">[嵌套表格]</small>':''}</${tag}>`;
+    });
+    html += '</tr>';
+  });
+  html += '</table>';
+  return html;
+}
+
+// ===== 页面五：检查清单 =====
+function renderChecklist() {
+  const list = state.dom.checklist;
+  const yes = list.filter(c => c.detected === true).length;
+  const no = list.filter(c => c.detected === false).length;
+  const unk = list.filter(c => c.detected == null).length;
+  $('#content').innerHTML = `
+    <div class="page-title">投标检查清单</div>
+    <div class="page-desc">从原文自动生成的待确认事项。✓ 已检出要求 / ✗ 已检出"否定"（如不接受联合体）/ ? 未提及，需人工确认。</div>
+    <div class="card" style="display:flex;gap:16px">
+      <div class="stat"><div class="num" style="color:var(--success)">${yes}</div><div class="label">已检出</div></div>
+      <div class="stat"><div class="num" style="color:var(--danger)">${no}</div><div class="label">否定项</div></div>
+      <div class="stat"><div class="num" style="color:var(--text-light)">${unk}</div><div class="label">待确认</div></div>
+    </div>
+    ${list.map(c => {
+      const st = c.detected === true ? ['yes','是'] : c.detected === false ? ['no','否'] : ['unknown','待确认'];
+      const idx = getBlockIndexFromSource(c.source);
+      return `<div class="check-item">
+        <span class="status ${st[0]}">${st[1]}</span>
+        <span class="q">${esc(c.question)}</span>
+        <span class="ev">${esc(c.evidence)}</span>
+        ${idx!=null ? `<button class="locate-btn" data-idx="${idx}">定位</button>`:''}
+      </div>`;
+    }).join('')}`;
+  document.querySelectorAll('.locate-btn').forEach(el => {
+    el.onclick = () => goToBlock(parseInt(el.dataset.idx));
+  });
+}
+
+// ===== 导航 =====
+function updateNav() {
+  document.querySelectorAll('.nav-item').forEach(el => {
+    el.classList.toggle('active', el.dataset.page === state.currentPage);
+  });
+}
+
+// ===== 事件绑定 =====
+document.querySelectorAll('.nav-item').forEach(el => {
+  el.onclick = () => { state.currentPage = el.dataset.page; updateNav(); render(); };
+});
+$('#uploadBtn').onclick = () => $('#fileInput').click();
+$('#fileInput').onchange = (e) => { if (e.target.files[0]) handleUpload(e.target.files[0]); };
+$('#sampleBtn').onclick = loadSample;
+
+// 初始
+renderEmpty();
+// 支持 ?sample=1 自动加载样例（便于截图测试与分享链接）
+if (new URLSearchParams(location.search).get('sample') === '1') {
+  loadSample();
+}
+</script>
+<script>
+// ---- 离线报告初始化 ----
+state.dom = window.__DOM__;
+var _fn = document.getElementById('fileName');
+if (_fn) _fn.textContent = '📄 ' + state.dom.documentInfo.fileName;
+render();
+</script>
+</body>
+</html>
